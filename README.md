@@ -1,6 +1,6 @@
-# application-de-planification-d-etudes-ipad
+# Pibble study
 
-**Étude** prépare une session d'examens sur iPad : planning, séances minutées, cartes de révision et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
+**Pibble study** prépare une session d'examens sur iPad : planning, séances minutées, cartes de révision et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
 
 # Guide d'utilisation
 

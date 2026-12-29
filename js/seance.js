@@ -47,10 +47,10 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mn?.marche && ui.seance) navigator.wakeLock?.request('screen').then(v => { verrou = v; }).catch(() => {}); });
 
 const enChiffres = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + p2(Math.floor(s % 3600 / 60)) : p2(Math.floor(s / 60))) + ':' + p2(s % 60); };
-let dernierAffichage = '', dernierTitre = 'Étude';
+let dernierAffichage = '', dernierTitre = 'Pibble study';
 function majTitreOnglet() {
   const s = mn?.marche ? S.seances.get(mn.seanceId) : null;
-  const titre = s ? `${mn.phase === 'pause' ? 'Pause ' : ''}${enChiffres(mn.travail ? Math.max(0, longueur() - ecoule()) : ecoule())} · ${nomMatiere(s.matiere)}` : 'Étude';
+  const titre = s ? `${mn.phase === 'pause' ? 'Pause ' : ''}${enChiffres(mn.travail ? Math.max(0, longueur() - ecoule()) : ecoule())} · ${nomMatiere(s.matiere)}` : 'Pibble study';
   if (titre !== dernierTitre) { dernierTitre = titre; document.title = titre; }
 }
 function peindreMinuteur() {

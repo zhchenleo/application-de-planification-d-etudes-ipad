@@ -144,7 +144,8 @@ function versICS() {
   const e = t => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
   const plier = l => { const o = []; let b = ''; for (const ch of l) { if (new TextEncoder().encode(b + ch).length > 73) { o.push(b); b = ' '; } b += ch; } return [...o, b].join('\r\n'); };
   const t = (d, m) => { const j = plus(d, Math.floor(m / 1440)); return j.replace(/-/g, '') + 'T' + enHeure(m % 1440).replace(':', '') + '00'; };
-  const tampon = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Etude//Planning//FR'];
+  const tampon = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pibble study//Planning//FR'];
+  /* « @etude » est l'ancien nom de l'application. Il reste dans l'identifiant pour que Calendrier reconnaisse les séances déjà importées. */
   const ev = (id, titre, d, m, dur, desc, lieu, alarme) => L.push('BEGIN:VEVENT', `UID:${id}@etude`, `DTSTAMP:${tampon}`, ...(m == null ? [`DTSTART;VALUE=DATE:${d.replace(/-/g, '')}`] : [`DTSTART:${t(d, m)}`, `DTEND:${t(d, m + dur)}`]),
     `SUMMARY:${e(titre)}`, ...(desc ? [`DESCRIPTION:${e(desc)}`] : []), ...(lieu ? [`LOCATION:${e(lieu)}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${e(titre)}`, `TRIGGER:-${alarme}`, 'END:VALARM', 'END:VEVENT');
   for (const s of seances()) if (etatDe(s) === 'prevue') ev(s.id, `Étude : ${nomMatiere(s.matiere)}`, s.date, enMin(s.debut), s.duree, s.objectif, '', 'PT15M');

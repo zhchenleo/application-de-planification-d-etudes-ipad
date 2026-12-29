@@ -30,9 +30,19 @@ const fDuree = m => { m = Math.round(m); return m < 60 ? `${m} min` : `${Math.fl
 const dansJours = n => n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : n > 0 ? `dans ${n} jours` : n === -1 ? 'hier' : `il y a ${-n} jours`;
 
 /* ---------- Stockage local, tolérant aux navigateurs qui le refusent ---------- */
+/* L'application s'appelait « Étude » : ce qui a été mémorisé sous l'ancien nom reste lu, puis passe au nouveau à la première écriture. */
+const CLE = 'pibble-study.', ANCIENNE_CLE = 'etude.';
 const memoire = {
-  lire(k) { try { return JSON.parse(localStorage.getItem('etude.' + k)); } catch { return null; } },
-  ecrire(k, v) { try { v == null ? localStorage.removeItem('etude.' + k) : localStorage.setItem('etude.' + k, JSON.stringify(v)); return true; } catch { return false; } }
+  lire(k) { try { return JSON.parse(localStorage.getItem(CLE + k) ?? localStorage.getItem(ANCIENNE_CLE + k)); } catch { return null; } },
+  ecrire(k, v) {
+    try {
+      const avant = localStorage.getItem(ANCIENNE_CLE + k); localStorage.removeItem(ANCIENNE_CLE + k);
+      if (v == null) localStorage.removeItem(CLE + k);
+      else try { localStorage.setItem(CLE + k, JSON.stringify(v)); }
+      catch (e) { if (avant != null) localStorage.setItem(ANCIENNE_CLE + k, avant); throw e; }      // espace plein : rien n'est perdu
+      return true;
+    } catch { return false; }
+  }
 };
 
 /* ---------- Magasin ---------- */

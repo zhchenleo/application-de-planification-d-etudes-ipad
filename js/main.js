@@ -169,11 +169,11 @@ const A = {
     toast({ matieres: 'Matière supprimée, avec ses séances à venir et ses cartes.', seances: 'Séance supprimée.', cartes: 'Carte supprimée.', series: 'Série supprimée. Ses cartes sont conservées.', documents: 'Document supprimé.' }[c], 'Annuler', () => { annule = true; avant.forEach(([col, k, v]) => magasin.ecrire(col, k, v)); });
   },
   noterSujet(d) { const m = S.matieres.get(d.id), v = +d.v; magasin.modifier('matieres', d.id, { sujets: m.sujets.map((s, i) => i === +d.i ? { ...s, maitrise: s.maitrise === v ? v - 1 : v } : s) }); },
-  async exporterICS() { enregistrerFichier('planning-etude.ics', versICS()); },
+  async exporterICS() { enregistrerFichier('planning-pibble-study.ics', versICS()); },
   async sauvegarder() {
-    const o = { app: 'etude', version: 1, date: auj(), donnees: Object.fromEntries(COLLECTIONS.map(c => [c, Object.fromEntries(S[c])])), textes: {} };
+    const o = { app: 'pibble-study', version: 1, date: auj(), donnees: Object.fromEntries(COLLECTIONS.map(c => [c, Object.fromEntries(S[c])])), textes: {} };
     try { for (const id of S.documents.keys()) o.textes[id] = await magasin.lireTexte(id); } catch { return toast('Tes cours ne sont pas tous joignables. Réessaie.'); }
-    enregistrerFichier(`etude-${auj()}.json`, JSON.stringify(o));
+    enregistrerFichier(`pibble-study-${auj()}.json`, JSON.stringify(o));
   },
   /* agent */
   piste(d) { ui.agentOnglet = 'discussion'; aller('agent'); envoyer('principal', d.q); },
@@ -267,9 +267,10 @@ function normaliserEntree(c, v, id) {
   if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
   return o;
 }
+const APPS_CONNUES = ['pibble-study', 'etude'];      // « etude » : copies faites sous l'ancien nom
 function analyserSauvegarde(raw) {
   const o = JSON.parse(raw);
-  if (!estObjet(o) || o.app !== 'etude' || !estObjet(o.donnees)) throw new Error('Format invalide');
+  if (!estObjet(o) || !APPS_CONNUES.includes(o.app) || !estObjet(o.donnees)) throw new Error('Format invalide');
   if (o.textes != null && !estObjet(o.textes)) throw new Error('Textes invalides');
   const donnees = {}, textes = {}, resume = [];
   let total = 0, remplaces = 0, ignores = 0;
