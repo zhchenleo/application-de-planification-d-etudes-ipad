@@ -15,11 +15,12 @@ const capitale = t => t.charAt(0).toUpperCase() + t.slice(1);
 const melanger = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 
 /* ---------- Écran Cartes ---------- */
+const filtreMatiereActif = () => ui.filtre && S.matieres.has(ui.filtre) ? ui.filtre : '';
 function cartesFiltrees() {
-  const q = (ui.recherche || '').toLowerCase().trim();
-  return cartes(c => (!ui.filtre || c.matiere === ui.filtre) && (!ui.filtreGenre || genreDe(c) === ui.filtreGenre) && (!q || `${c.q} ${c.r} ${c.sujet} ${(c.choix || []).join(' ')}`.toLowerCase().includes(q))).sort((a, b) => a.due.localeCompare(b.due));
+  const q = (ui.recherche || '').toLowerCase().trim(), fm = filtreMatiereActif();
+  return cartes(c => (!fm || c.matiere === fm) && (!ui.filtreGenre || genreDe(c) === ui.filtreGenre) && (!q || `${c.q} ${c.r} ${c.sujet} ${(c.choix || []).join(' ')}`.toLowerCase().includes(q))).sort((a, b) => a.due.localeCompare(b.due));
 }
-const listeCartes = l => l.length ? l.slice(0, 150).map(c => `<button type="button" class="lc" data-a="ouvrir" data-n="carte" data-id="${c.id}"><span>${pastille(S.matieres.get(c.matiere))}${esc(c.q)}</span><small>${GENRES[genreDe(c)].court}, ${estDue(c) ? 'à revoir' : esc(fCourt(c.due))}</small></button>`).join('') + (l.length > 150 ? `<p class="note">150 cartes affichées sur ${l.length}. Précise ta recherche.</p>` : '') : '<p class="rien">Aucune carte ne correspond.</p>';
+const listeCartes = l => l.length ? l.slice(0, 150).map(c => `<button type="button" class="lc" data-a="ouvrir" data-n="carte" data-id="${c.id}"><span>${pastille(S.matieres.get(c.matiere))}${esc(c.q)}</span><small>${GENRES[genreDe(c)].court}, ${estDue(c) ? 'à revoir' : esc(fCourt(c.due))}</small></button>`).join('') + (l.length > 150 ? `<p class="note">150 cartes affichées sur ${l.length}. Précise ta recherche.</p>` : '') : `<div class="vide vide-mini"><p>Aucune carte ne correspond.</p>${ui.recherche || filtreMatiereActif() || ui.filtreGenre ? bouton('reinitFiltres', 'Réinitialiser les filtres') : ''}</div>`;
 
 function tuileGenre(g) {
   const t = cartes(c => genreDe(c) === g), d = t.filter(estDue).sort((a, b) => a.due.localeCompare(b.due)), ex = d[0] || t[0], G = GENRES[g];
@@ -36,13 +37,13 @@ function tuileSerie(s) {
 function vueCartes() {
   if (quiz?.lieu === 'cartes') return `<section class="page quiz-page"><div class="titre haut"><h1>${esc(quiz.titre || 'Révision')}</h1>${bouton('finQuiz', 'Quitter')}</div><div data-quiz></div></section>`;
   const n = cartesDues().length, l = series();
-  return `<section class="page"><div class="titre haut"><h1>Cartes</h1>${bouton('ouvrir', "Créer avec l'agent", { c: 'plein', d: { n: 'generer' } })}${bouton('ouvrir', 'Écrire une carte', { i: 'plus', d: { n: 'carte' } })}</div>
+  return `<section class="page"><div class="titre haut"><h1>Cartes</h1>${bouton('ouvrir', "Créer avec l'agent", { c: 'plein', d: { n: 'generer' } })}${bouton('ouvrir', 'Écrire une carte', { i: 'plus', d: { n: 'carte' }, k: 'N', title: 'Écrire une carte (N)' })}</div>
     ${S.cartes.size ? `<div class="dues"><div><strong>${n}</strong><span>${n > 1 ? 'cartes à revoir' : 'carte à revoir'} aujourd'hui</span></div>${bouton('reviser', 'Tout réviser', { c: 'plein grand', off: !n })}</div>` : ''}
     <div class="genres">${Object.keys(GENRES).map(tuileGenre).join('')}</div>
     <div class="titre"><h2>Séries de quiz</h2>${l.length ? bouton('ouvrir', 'Nouvelle série', { i: 'plus', d: { n: 'serie' } }) : ''}</div>
     ${l.length ? `<div class="series">${l.map(tuileSerie).join('')}</div>` : `<div class="vide bas"><p>Une série mélange les matières et les genres de ton choix, puis garde tes scores. Tu peux la relancer autant de fois que tu veux.</p>${bouton('ouvrir', 'Composer une série', { c: 'plein', d: { n: 'serie' } })}</div>`}
     ${S.cartes.size ? `<div class="titre"><h2>Par matière</h2></div><div class="paquets">${matieres().map(m => { const t = cartes(c => c.matiere === m.id), d = t.filter(estDue).length, su = t.filter(c => c.boite >= 3).length; return t.length ? `<div><h3>${pastille(m)}${esc(m.nom)}</h3><p>${pluriel(t.length, 'carte', 'cartes')}, ${su} bien ${su > 1 ? 'retenues' : 'retenue'}</p>${bouton('reviser', d ? `Réviser (${d})` : 'À jour', { d: { m: m.id }, off: !d })}</div>` : ''; }).join('')}</div>
-    <div class="titre"><h2>Toutes les cartes</h2></div><div class="filtres"><input id="recherche-carte" type="search" placeholder="Rechercher une carte" value="${esc(ui.recherche || '')}" data-i="recherche" aria-label="Rechercher une carte"><select id="filtre-genre" data-c="filtreGenre" aria-label="Filtrer par genre">${options([['', 'Tous les genres'], ...Object.entries(GENRES).map(([g, x]) => [g, x.nom])], ui.filtreGenre || '')}</select><select id="filtre-carte" data-c="filtre" aria-label="Filtrer par matière">${optMatieres(ui.filtre, 'Toutes les matières')}</select></div>
+    <div class="titre"><h2>Toutes les cartes</h2></div><div class="filtres"><input id="recherche-carte" type="search" placeholder="Rechercher une carte (/)" value="${esc(ui.recherche || '')}" data-i="recherche" aria-label="Rechercher une carte" aria-keyshortcuts="/"><select id="filtre-genre" data-c="filtreGenre" aria-label="Filtrer par genre">${options([['', 'Tous les genres'], ...Object.entries(GENRES).map(([g, x]) => [g, x.nom])], ui.filtreGenre || '')}</select><select id="filtre-carte" data-c="filtre" aria-label="Filtrer par matière">${optMatieres(filtreMatiereActif(), 'Toutes les matières')}</select></div>
     <div id="liste-cartes">${listeCartes(cartesFiltrees())}</div>` : ''}</section>`;
 }
 

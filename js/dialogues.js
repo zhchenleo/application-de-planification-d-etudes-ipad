@@ -33,9 +33,12 @@ const D = {
     suppr: 'seances',
     envoi(v, a) {
       if (!S.matieres.has(v.matiere)) { toast('Ajoute d’abord une matière.'); return false; }
-      const s = S.seances.get(a.id) || { etat: 'prevue', etapes: [], notes: '' }, n = { ...s, matiere: v.matiere, sujet: v.sujet.trim(), objectif: v.objectif.trim(), date: v.date, debut: v.debut, duree: +v.duree }, c = chevauche({ ...n, id: a.id });
+      const avant = a.id ? S.seances.get(a.id) : null;
+      const s = avant || { etat: 'prevue', etapes: [], notes: '' }, n = { ...s, matiere: v.matiere, sujet: v.sujet.trim(), objectif: v.objectif.trim(), date: v.date, debut: v.debut, duree: +v.duree }, c = chevauche({ ...n, id: a.id });
       const ok = magasin.ecrire('seances', a.id || nouvelId(), n);
-      if (ok && c) toast(`Attention : cette séance chevauche ${nomMatiere(c.matiere)} à ${c.debut}.`);
+      if (ok && c) toast(`Attention : cette séance chevauche ${nomMatiere(c.matiere)} à ${c.debut}.`, avant ? 'Annuler' : null, avant ? () => magasin.ecrire('seances', a.id, avant) : null);
+      else if (ok && avant && (avant.date !== n.date || avant.debut !== n.debut || avant.duree !== n.duree || avant.objectif !== n.objectif || avant.matiere !== n.matiere))
+        toast('Séance mise à jour.', 'Annuler', () => magasin.ecrire('seances', a.id, avant));
       return ok;
     }
   },
@@ -129,6 +132,24 @@ const D = {
     titre: () => 'Import terminé',
     corps: a => `<p>${a.c ? 'Les consignes et ' : ''}${pluriel(a.n, 'document', 'documents')} sont prêts. Ton agent peut maintenant y chercher tes dates d'examen et les sujets à maîtriser.</p>`,
     valider: () => 'Trouver mes examens', envoi() { A.detecter(); return 'garder'; }
+  },
+  restaurer: {
+    titre: () => 'Restaurer une sauvegarde',
+    corps: a => `<p>Fichier <strong>${esc(a.nom)}</strong>${a.date ? ` (export du ${esc(dateValide(a.date) ? fCourt(a.date) : a.date)})` : ''} : <b>${pluriel(a.total, 'élément', 'éléments')}</b> valides${a.textesNb ? ` et ${pluriel(a.textesNb, 'texte de cours', 'textes de cours')}` : ''}.</p>
+      <ul class="resume-import">${a.resume.map(x => `<li><span>${esc(x.label)}</span><b>${x.total}${x.remplaces ? ` <small>(${x.remplaces} remplacé${x.remplaces > 1 ? 's' : ''})</small>` : ''}</b></li>`).join('')}</ul>
+      <p class="note">${a.remplaces ? `Attention : ${pluriel(a.remplaces, 'élément existant sera remplacé', 'éléments existants seront remplacés')}. Les autres données actuelles restent conservées.` : 'Aucun élément existant ne sera écrasé : les nouvelles données seront ajoutées.'}</p>`,
+    valider: a => a.remplaces ? 'Remplacer et restaurer' : 'Restaurer',
+    envoi(v, a) {
+      if (!magasin.peutEcrire()) return false;
+      patienter('Restauration de ta sauvegarde', async () => {
+        for (const [id, t] of Object.entries(a.textes || {})) await magasin.ecrireTexte(id, String(t));
+        let n = 0;
+        for (const c of COLLECTIONS) for (const [id, obj] of Object.entries(a.donnees[c] || {})) if (magasin.ecrire(c, id, obj)) n++;
+        fermer(); aller('jour');
+        toast(`${pluriel(n, 'élément restauré', 'éléments restaurés')}.`);
+      });
+      return 'garder';
+    }
   },
   bilan: {
     titre: () => 'Bilan de la séance',

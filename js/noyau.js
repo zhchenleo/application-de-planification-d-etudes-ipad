@@ -41,7 +41,13 @@ const S = Object.fromEntries(COLLECTIONS.map(c => [c, new Map()]));
 
 const magasin = {
   mode: 'chargement', db: null, base: null, confirme: new Set(), lent: false, erreur: null,
-  file: new Map(), surChange: () => {}, textesMem: new Map(),
+  file: new Map(), surChange: () => {}, surSauvegarde: () => {}, textesMem: new Map(),
+  sauvegarde: { etat: 'pret', enCours: 0, heure: null },
+
+  majSauvegarde(etat, enCours = this.sauvegarde.enCours) {
+    this.sauvegarde = { etat, enCours, heure: etat === 'ok' ? enHeure(maintenantMin()) : this.sauvegarde.heure };
+    this.surSauvegarde(this.sauvegarde);
+  },
 
   pret() { return this.mode === 'local' || this.mode === 'demo' || (this.mode === 'db' && this.confirme.size === COLLECTIONS.length); },
   col(c) { return this.db.collection(`${this.base}/${c}`); },
@@ -98,7 +104,10 @@ const magasin = {
   persister(c, id, corps) {
     if (this.mode === 'demo') return;
     if (this.mode === 'local') {
-      if (!memoire.ecrire('c.' + c, Object.fromEntries(S[c]))) toast("L'espace de cet appareil est plein : ce changement n'est pas enregistré.");
+      if (!memoire.ecrire('c.' + c, Object.fromEntries(S[c]))) {
+        this.majSauvegarde('erreur');
+        toast("L'espace de cet appareil est plein : ce changement n'est pas enregistré.");
+      } else this.majSauvegarde('ok');
       return;
     }
     const cle = c + '/' + id, f = this.file.get(cle);
@@ -106,17 +115,22 @@ const magasin = {
     if (f) { f.suivant = { corps: propre }; return; }
     const etat = { suivant: { corps: propre } };
     this.file.set(cle, etat);
+    this.majSauvegarde('en_cours', this.sauvegarde.enCours + 1);
     (async () => {
+      let ok = true;
       while (etat.suivant) {
         const { corps: x } = etat.suivant; etat.suivant = null;
         const ref = this.col(c).doc(id), op = () => x ? ref.set(x) : ref.delete();
         try { await op(); }
         catch (e) {
           if (e.code === 'unavailable') { await new Promise(r => setTimeout(r, 800 + Math.random() * 800)); try { await op(); continue; } catch (e2) { e = e2; } }
+          ok = false;
           toast(e.code === 'quota_exceeded' ? "Ton espace est plein : supprime d'anciens cours pour continuer." : "Un changement n'a pas pu être enregistré. Vérifie ta connexion.");
         }
       }
       this.file.delete(cle);
+      const reste = Math.max(0, this.sauvegarde.enCours - 1);
+      this.majSauvegarde(!ok ? 'erreur' : reste ? 'en_cours' : 'ok', reste);
     })();
   },
 

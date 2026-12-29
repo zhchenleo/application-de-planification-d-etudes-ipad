@@ -5,7 +5,15 @@
 <title>Étude</title>
 <meta name="claude:search" content="Application de préparation d'examens pour tablette : planning de séances d'étude, minuteur de concentration, cartes de définitions, QCM, questions ouvertes corrigées et séries de quiz, suivi de maîtrise par matière. On y importe les consignes et les cours d'un agent d'étude personnel, qui propose un planning à valider. Aussi : agenda de révision, tuteur, pomodoro, flashcards. Interface graphite et crème.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2b2c2e">
+<meta name="theme-color" content="#2b2c2e" id="meta-theme">
+<script>
+try {
+  var t = JSON.parse(localStorage.getItem('etude.theme'));
+  var d = t === 'sombre' || (t !== 'clair' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = d ? 'dark' : 'light';
+  document.getElementById('meta-theme').content = d ? '#111214' : '#2b2c2e';
+} catch (e) {}
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>

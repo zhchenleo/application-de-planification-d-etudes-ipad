@@ -7,11 +7,22 @@ const TRACES = {
   agent: '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/><path d="M8.500 10h7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', gauche: '<path d="M14.500 6l-6 6 6 6"/>', droite: '<path d="M9.500 6l6 6-6 6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>', importer: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   lire: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', pause: '<path d="M8.500 6v12M15.500 6v12" stroke-width="3"/>', coche: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', suppr: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>',
-  envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>', refaire: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500V8.500h4"/>', panneau: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M14 5v14"/>', crayon: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', son: '<path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/>', muet: '<path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/>'
+  envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>', refaire: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500V8.500h4"/>', panneau: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M14 5v14"/>', crayon: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', son: '<path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/>', muet: '<path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/>',
+  soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${TRACES[n]}</svg>`;
 const pastille = m => `<i class="pt" style="--t:${teinte(m)}"></i>`;
-const bouton = (a, texte, o = {}) => `<button type="button" class="b ${o.c || ''}" data-a="${a}" ${Object.entries(o.d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${o.label ? `aria-label="${esc(o.label)}"` : ''} ${o.off ? 'disabled' : ''}>${o.i ? ico(o.i) : ''}${texte ? `<span>${texte}</span>` : ''}</button>`;
+const bouton = (a, texte, o = {}) => `<button type="button" class="b ${o.c || ''}" data-a="${a}" ${Object.entries(o.d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${o.label ? `aria-label="${esc(o.label)}"` : ''} ${o.k ? `aria-keyshortcuts="${esc(o.k)}" title="${esc(o.title || o.label || texte)}"` : o.title ? `title="${esc(o.title)}"` : ''} ${o.pressed != null ? `aria-pressed="${!!o.pressed}"` : ''} ${o.id ? `id="${esc(o.id)}"` : ''} ${o.off ? 'disabled' : ''}>${o.i ? ico(o.i) : ''}${texte ? `<span>${texte}</span>` : ''}</button>`;
+function texteSauvegarde() {
+  if (magasin.mode === 'demo') return 'Exemple (non enregistré)';
+  const { etat, heure } = magasin.sauvegarde || {};
+  if (etat === 'en_cours') return 'Enregistrement…';
+  if (etat === 'erreur') return 'Erreur de sauvegarde';
+  if (etat === 'ok' && heure) return `Enregistré à ${heure}`;
+  return '';
+}
+const etatSaveHtml = () => { const { etat } = magasin.sauvegarde || {}; return `<span class="etat-save ${esc(etat || 'pret')}" data-save aria-live="polite">${esc(texteSauvegarde())}</span>`; };
 
 /* ---------- Aujourd'hui ---------- */
 function ligneSession() {
@@ -20,7 +31,7 @@ function ligneSession() {
   const tot = js.map(j => { const s = seances().filter(x => x.date === j); return { p: s.reduce((a, x) => a + x.duree, 0), f: s.filter(x => x.etat === 'faite').reduce((a, x) => a + x.duree, 0) }; });
   const max = Math.max(120, ...tot.map(t => t.p)), fins = [];
   const etiquettes = ex.filter(m => ecart(t0, m.examDate) < n).map(m => {
-    const i = ecart(t0, m.examDate), x = (i + .5) / n * 100, l = 3.5 + m.nom.length * .82, droite = x + l > 99, deb = droite ? x - l : x, fin = droite ? x : x + l;
+    const i = ecart(t0, m.examDate), x = (i + .5) / n * 100, l = 5 + m.nom.length * 1.15, droite = x + l > 95, deb = droite ? x - l : x, fin = droite ? x : x + l;
     let k = fins.findIndex(f => f < deb); if (k < 0) k = fins.length; fins[k] = fin;
     return { m, x, k, droite };
   });
@@ -36,10 +47,31 @@ function ligneSession() {
 
 const carteSeance = (s, date) => {
   const m = S.matieres.get(s.matiere), e = etatDe(s);
+  if (ui.editionSeance === s.id && e !== 'faite') {
+    const durs = [...new Set([25, 30, 45, 50, 60, 75, 90, 120, s.duree])].sort((a, b) => a - b);
+    return `<article class="seance ${e} en-edition"><time>${date ? `<small>${esc(fCourt(s.date))}</small>` : ''}${s.debut}<small>${fDuree(s.duree)}</small></time>
+      <form class="seance-edit" data-id="${s.id}">
+        <input id="edit-obj-${s.id}" name="objectif" value="${esc(s.objectif || s.sujet || '')}" maxlength="240" placeholder="Objectif de la séance" aria-label="Objectif">
+        <select name="duree" aria-label="Durée">${durs.map(x => `<option value="${x}" ${x === s.duree ? 'selected' : ''}>${fDuree(x)}</option>`).join('')}</select>
+        <div class="seance-edit-btns"><button type="submit" class="b plein rond" aria-label="Enregistrer">${ico('coche')}</button>${bouton('annulerEdition', '', { i: 'fermer', c: 'rond', label: 'Annuler la modification' })}</div>
+      </form></article>`;
+  }
   return `<article class="seance ${e}"><time>${date ? `<small>${esc(fCourt(s.date))}</small>` : ''}${s.debut}<small>${fDuree(s.duree)}</small></time>
-    <button type="button" class="corps" data-a="ouvrir" data-n="seance" data-id="${s.id}" aria-label="Modifier la séance"><strong>${pastille(m)}${esc(nomMatiere(s.matiere))}</strong><span>${esc(s.objectif || s.sujet || 'Séance libre')}</span></button>
-    ${e === 'faite' ? `<span class="etiq">${ico('coche')}Faite</span>` : bouton('demarrer', mn?.seanceId === s.id ? 'Reprendre' : 'Commencer', { c: date || s.date > auj() ? '' : 'plein', i: 'lire', d: { id: s.id } })}</article>`;
+    <button type="button" class="corps" data-a="ouvrir" data-n="seance" data-id="${s.id}"><strong>${pastille(m)}${esc(nomMatiere(s.matiere))}</strong><span>${esc(s.objectif || s.sujet || 'Séance libre')}</span><span class="sr-only">, modifier la séance</span></button>
+    ${e === 'faite' ? `<span class="etiq">${ico('coche')}Faite</span>` : `<div class="seance-actions">${bouton('editerRapide', '', { i: 'crayon', c: 'rond subtile', label: `Modifier rapidement ${nomMatiere(s.matiere)}`, d: { id: s.id } })}${s.date <= auj() ? bouton('reporterDemain', 'Demain', { c: 'subtile', label: `Reporter ${nomMatiere(s.matiere)} à demain`, d: { id: s.id } }) : ''}${bouton('demarrer', mn?.seanceId === s.id ? 'Reprendre' : 'Commencer', { c: date || s.date > auj() ? '' : 'plein', i: 'lire', d: { id: s.id } })}</div>`}</article>`;
 };
+function formAjoutRapide() {
+  const ms = matieres(); if (!ms.length) return '';
+  const matSel = ui.matiereRapide && S.matieres.has(ui.matiereRapide) ? ui.matiereRapide : ms[0].id;
+  const durSel = +ui.dureeRapide || dispos().duree || 60;
+  const durs = [...new Set([25, 30, 45, 50, 60, 75, 90, 120, durSel])].sort((a, b) => a - b);
+  return `<form class="ajout-rapide" autocomplete="off">
+    <input id="ajout-rapide-obj" name="objectif" maxlength="240" placeholder="Nouvelle séance pour aujourd'hui… (Entrée)" aria-label="Objectif de la séance rapide" aria-keyshortcuts="N">
+    <select id="ajout-rapide-mat" name="matiere" aria-label="Matière">${ms.map(m => `<option value="${m.id}" ${m.id === matSel ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>
+    <select id="ajout-rapide-duree" name="duree" aria-label="Durée">${durs.map(x => `<option value="${x}" ${x === durSel ? 'selected' : ''}>${fDuree(x)}</option>`).join('')}</select>
+    <button type="submit" class="b plein rond" aria-label="Ajouter la séance" title="Ajouter la séance">${ico('plus')}</button>
+  </form>`;
+}
 
 function etapesDepart() {
   const a = !!agent().consignes || S.documents.size > 0, e = examens().length > 0, d = S.reglages.has('dispos');
@@ -64,8 +96,9 @@ function vueJour() {
       <p>${p ? `Examen le ${esc(fDate(p.examDate))}${p.examHeure ? ` à ${p.examHeure}` : ''}${p.lieu ? `, ${esc(p.lieu)}` : ''}` : 'Ajoute une date d’examen pour bâtir ton planning.'}</p></div>
       <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div></dl></div>${ligneSession()}</header>
   <section class="page">${incomplet ? blocDepart() : ''}
-    <div class="deux"><div><div class="titre"><h2>Aujourd'hui</h2><span>${esc(fDate(auj()))}</span>${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: auj() } })}</div>
-      ${ds.length ? ds.map(s => carteSeance(s)).join('') : `<div class="vide"><p>${aVenir ? "Rien de prévu aujourd'hui." : 'Ton planning est vide.'}</p>${aVenir ? '' : bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}</div>`}
+    <div class="deux"><div><div class="titre"><h2>Aujourd'hui</h2><span>${esc(fDate(auj()))}</span>${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: auj() }, k: 'N', title: 'Nouvelle séance (N)' })}</div>
+      ${formAjoutRapide()}
+      ${ds.length ? ds.map(s => carteSeance(s)).join('') : `<div class="vide"><p>${aVenir ? "Rien de prévu aujourd'hui." : 'Ton planning est vide.'}</p>${aVenir ? `${bouton('ouvrir', 'Ajouter une séance', { i: 'plus', d: { n: 'seance', date: auj() } })}${bouton('aller', 'Voir le planning', { d: { v: 'planning' } })}` : bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}</div>`}
       ${suivante ? `<h3 class="ensuite">Ensuite</h3>${carteSeance(suivante, true)}` : ''}</div>
     <aside>
       ${ratees.length ? `<div class="bloc"><h3>${pluriel(ratees.length, 'séance manquée', 'séances manquées')}</h3><p>Replace-${ratees.length > 1 ? 'les' : 'la'} dans tes prochains créneaux libres.</p>${bouton('replacer', 'Replanifier', { c: 'plein' })}</div>` : ''}
@@ -82,11 +115,11 @@ function vuePlanning() {
   const memeMois = jour(l).getMonth() === jour(js[6]).getMonth();
   const tete = `<div class="titre haut"><h1>${jour(l).getDate()}${memeMois ? '' : ' ' + fDate(l, { month: 'long' })} au ${esc(fDate(js[6], { day: 'numeric', month: 'long' }))}</h1>
     <div class="nav">${bouton('semaine', '', { i: 'gauche', label: 'Semaine précédente', d: { n: -7 } })}${bouton('semaine', "Aujourd'hui", { d: { n: 0 } })}${bouton('semaine', '', { i: 'droite', label: 'Semaine suivante', d: { n: 7 } })}</div></div>
-    <div class="outils">${bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: ui.semaine < auj() && lundi(ui.semaine) === lundi(auj()) ? auj() : ui.semaine } })}${bouton('ouvrir', 'Disponibilités', { d: { n: 'dispos' } })}${ui.export && (S.seances.size || examens().length) ? bouton('exporterICS', 'Envoyer vers Calendrier') : ''}</div>`;
-  if (etroit()) return `<section class="page">${tete}${js.map(j => { const x = ss.filter(s => s.date === j), ex = matieres().filter(m => m.examDate === j); return `<div class="jour-liste ${j === auj() ? 'ici' : ''}"><h3>${esc(fDate(j))}</h3>${ex.map(m => `<p class="examen">${pastille(m)}Examen : ${esc(m.nom)} ${m.examHeure || ''}</p>`).join('')}${x.map(s => carteSeance(s)).join('') || (ex.length ? '' : '<p class="rien">Libre</p>')}</div>`; }).join('')}</section>`;
+    <div class="outils">${bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: ui.semaine < auj() && lundi(ui.semaine) === lundi(auj()) ? auj() : ui.semaine }, k: 'N', title: 'Nouvelle séance (N)' })}${bouton('ouvrir', 'Disponibilités', { d: { n: 'dispos' } })}${S.seances.size || examens().length ? bouton('exporterICS', 'Envoyer vers Calendrier') : ''}</div>`;
+  if (etroit()) return `<section class="page">${tete}${js.map(j => { const x = ss.filter(s => s.date === j), ex = matieres().filter(m => m.examDate === j); return `<div class="jour-liste ${j === auj() ? 'ici' : ''}"><h3>${esc(fDate(j))}</h3>${ex.map(m => `<p class="examen">${pastille(m)}Examen : ${esc(m.nom)} ${m.examHeure || ''}</p>`).join('')}${x.map(s => carteSeance(s)).join('') || (ex.length ? '' : j >= auj() ? `<button type="button" class="rien-btn" data-a="ouvrir" data-n="seance" data-date="${j}">Libre — ajouter une séance</button>` : '<p class="rien">Libre</p>')}</div>`; }).join('')}</section>`;
   const d = dispos(), bornes = [...Object.values(d.jours).flat().flatMap(([a, b]) => [enMin(a), enMin(b)]), ...ss.flatMap(s => [enMin(s.debut), finDe(s)]), ...matieres().filter(m => js.includes(m.examDate) && m.examHeure).flatMap(m => [enMin(m.examHeure), enMin(m.examHeure) + 120])];
   const h0 = Math.floor(Math.min(9 * 60, ...bornes) / 60), h1 = Math.min(24, Math.ceil(Math.max(20 * 60, ...bornes) / 60)), pct = m => (m - h0 * 60) / ((h1 - h0) * 60) * 100;
-  return `<section class="page large">${tete}<div class="grille" style="--nh:${h1 - h0}" data-h0="${h0}" data-h1="${h1}">
+  return `<section class="page large">${tete}<div class="defile grille-wrap" data-defile="grille"><div class="grille" style="--nh:${h1 - h0}" data-h0="${h0}" data-h1="${h1}">
     <div class="heures">${Array.from({ length: h1 - h0 }, (_, i) => `<span style="top:${pct((h0 + i) * 60)}%">${h0 + i} h</span>`).join('')}</div>
     ${js.map(j => `<div class="cj ${j === auj() ? 'ici' : ''} ${j < auj() ? 'passe' : ''}"><h3>${esc(fDate(j, { weekday: 'short' }))}<b>${jour(j).getDate()}</b></h3>
       <div class="piste" data-date="${j}" data-a="creerIci">
@@ -94,7 +127,7 @@ function vuePlanning() {
         ${matieres().filter(m => m.examDate === j).map(m => { const t = enMin(m.examHeure || `${h0}:00`); return `<button type="button" class="blocs ex" data-a="ouvrir" data-n="matiere" data-id="${m.id}" style="top:${pct(t)}%;height:${pct(Math.min(h1 * 60, t + (m.examHeure ? 120 : 60))) - pct(t)}%"><strong>Examen</strong><span>${esc(m.nom)}</span><span>${m.examHeure || ''}</span></button>`; }).join('')}
         ${ss.filter(s => s.date === j).map(s => `<button type="button" class="blocs ${etatDe(s)} ${s.duree < 50 ? 'mini' : ''}" data-glisse="${s.id}" data-a="ouvrir" data-n="seance" data-id="${s.id}" style="--t:${teinte(S.matieres.get(s.matiere))};top:${pct(enMin(s.debut))}%;height:${s.duree / ((h1 - h0) * 60) * 100}%"><strong>${etatDe(s) === 'faite' ? ico('coche') : ''}${esc(nomMatiere(s.matiere))}</strong><span>${esc(s.sujet || s.objectif || '')}</span></button>`).join('')}
         ${j === auj() && maintenantMin() > h0 * 60 && maintenantMin() < h1 * 60 ? `<i class="maintenant" style="top:${pct(maintenantMin())}%"></i>` : ''}
-      </div></div>`).join('')}</div>
+      </div></div>`).join('')}</div></div>
     <p class="note">Touche un espace libre pour ajouter une séance. Garde le doigt sur une séance pour la déplacer.</p></section>`;
 }
 
@@ -102,8 +135,8 @@ function vuePlanning() {
 function vueMatieres() {
   const js = Array.from({ length: 14 }, (_, i) => plus(auj(), i - 13)), v = js.map(j => minutesFaites(s => s.date === j)), max = Math.max(60, ...v), tot = v.reduce((a, b) => a + b, 0);
   const faites = seances().filter(s => s.etat === 'faite').length, ms = matieres();
-  return `<section class="page"><div class="titre haut"><h1>Matières</h1>${bouton('ouvrir', 'Matière', { c: 'plein', i: 'plus', d: { n: 'matiere' } })}${S.documents.size ? bouton('detecter', 'Trouver mes examens dans mes cours') : ''}</div>
-    ${ms.length ? '' : `<div class="vide"><p>Ajoute tes matières avec leur date d'examen, ou laisse ton agent les trouver dans tes plans de cours.</p></div>`}
+  return `<section class="page"><div class="titre haut"><h1>Matières</h1>${bouton('ouvrir', 'Matière', { c: 'plein', i: 'plus', d: { n: 'matiere' }, k: 'N', title: 'Nouvelle matière (N)' })}${S.documents.size ? bouton('detecter', 'Trouver mes examens dans mes cours') : ''}</div>
+    ${ms.length ? '' : `<div class="vide"><p>Ajoute tes matières avec leur date d'examen, ou laisse ton agent les trouver dans tes plans de cours.</p>${bouton('ouvrir', 'Ajouter une matière', { c: 'plein', i: 'plus', d: { n: 'matiere' } })}${S.documents.size ? bouton('detecter', 'Trouver mes examens') : bouton('ouvrir', 'Importer des cours', { i: 'importer', d: { n: 'import' } })}</div>`}
     ${faites ? `<div class="bilan14"><div><strong>${fDuree(tot)}</strong><span>étudiées en 14 jours, ${pluriel(faites, 'séance terminée', 'séances terminées')} en tout</span></div>
       <div class="barres" role="img" aria-label="Temps étudié par jour sur 14 jours, ${fDuree(tot)} au total">${js.map((j, i) => `<div tabindex="0" data-tip="${esc(fCourt(j))} : ${fDuree(v[i])}"><span><b style="height:${v[i] / max * 100}%"></b></span><small>${jour(j).getDate()}</small></div>`).join('')}</div></div>` : ''}
     <div class="matieres">${ms.map(m => {
@@ -131,7 +164,7 @@ function vueAgent() {
         <div class="ch"><span>Ton</span>${choix('ton', a.ton, [['bienveillant', 'Bienveillant'], ['direct', 'Direct'], ['exigeant', 'Exigeant']])}</div>
         <div class="ch"><span>Réponses</span>${choix('longueur', a.longueur, [['court', 'Courtes'], ['detaille', 'Détaillées']])}</div>
         <label class="bascule"><input type="checkbox" name="chercher" ${a.chercher ? 'checked' : ''} data-c="reglerAgent"><span>Me faire chercher avant de donner la réponse</span></label>
-        <div class="ch sauvegarde"><span>Sauvegarde</span><p>${{ db: "Tes données sont enregistrées dans ton espace Claude et te suivent d'un appareil à l'autre.", local: 'Tes données restent sur cet appareil.', demo: "Exemple : rien n'est enregistré." }[magasin.mode] || ''}</p><div class="outils">${ui.export ? bouton('sauvegarder', 'Télécharger une copie') : ''}<label class="b"><input type="file" hidden data-c="restaurer"><span>Restaurer une copie</span></label></div></div></form>`
+        <div class="ch sauvegarde"><div class="ligne-save"><span>Sauvegarde</span>${etatSaveHtml()}</div><p>${{ db: "Tes données sont enregistrées dans ton espace Claude et te suivent d'un appareil à l'autre.", local: 'Tes données restent sur cet appareil.', demo: "Exemple : rien n'est enregistré." }[magasin.mode] || ''}</p><div class="outils">${bouton('sauvegarder', 'Télécharger une copie')}<label class="b fichier-btn"><input type="file" accept=".json,application/json" class="sr-only" data-c="restaurer"><span>Restaurer une copie</span></label></div></div></form>`
       : `<div class="form"><div class="outils">${bouton('ouvrir', 'Importer des cours', { c: 'plein', i: 'importer', d: { n: 'import' } })}${docs.length ? bouton('detecter', 'Trouver mes examens') : ''}</div>
         ${docs.length ? `<p class="note">Ton agent lit les cours activés et n'utilise que les passages utiles à ta question.</p><ul class="docs">${docs.map(d => `<li><label class="bascule"><input type="checkbox" ${d.actif !== false ? 'checked' : ''} data-c="activerDoc" data-id="${d.id}" aria-label="Utiliser ${esc(d.titre)}"><span></span></label><button type="button" data-a="ouvrir" data-n="doc" data-id="${d.id}"><strong>${esc(d.titre)}</strong><small>${TYPES_DOC[d.type]}${d.matiere ? ', ' + esc(nomMatiere(d.matiere)) : ''}, ${pluriel(Math.max(1, Math.round(d.taille / 1800)), 'page', 'pages')} de texte</small></button></li>`).join('')}</ul>` : `<div class="vide"><p>Ajoute tes notes, plans de cours et anciens examens. Ton agent s'appuiera dessus pour planifier, expliquer et t'interroger.</p></div>`}</div>`}
     </div></section>`;

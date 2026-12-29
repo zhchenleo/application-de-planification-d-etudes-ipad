@@ -69,6 +69,13 @@ function replacerManquees() {
   return { actions, perdues };
 }
 
+/* Trouve un créneau confortable le lendemain pour reporter une séance sans culpabilité. */
+function creneauDemain(s) {
+  const demain = plus(auj(), 1), autres = seances().filter(x => x.id !== s.id);
+  const libre = creneaux(demain, demain, autres, { ...dispos(), duree: s.duree })[0];
+  return libre ? { date: demain, debut: libre.debut } : { date: demain, debut: s.debut };
+}
+
 /* Garde seulement les actions réalisables, quelle que soit leur origine (l'agent peut se tromper). */
 function nettoyerActions(liste) {
   const out = [];
