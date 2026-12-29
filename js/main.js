@@ -1,0 +1,312 @@
+'use strict';
+/* Assemblage : navigation, actions, dialogues, glisser-déposer, démarrage. */
+
+const VUES = { jour: ["Aujourd'hui", vueJour, 'aujourdhui'], planning: ['Planning', vuePlanning, 'planning'], matieres: ['Matières', vueMatieres, 'matieres'], cartes: ['Cartes', vueCartes, 'cartes'], agent: ['Agent', vueAgent, 'agent'] };
+const ui = { vue: 'jour', semaine: auj(), seance: null, panneau: 'etapes', agentOnglet: 'discussion', brouillons: {}, attente: null, zen: false, recherche: '', filtre: '', filtreGenre: '', genreSeance: 'qcm', export: false };
+let glisse = null, aRendre = false, dlg = null, ctlAttente = null;
+
+/* ---------- Rendu ---------- */
+const saisieEnCours = () => { const e = document.activeElement; return e && $('#vue').contains(e) && e.matches('textarea,input:not([type=radio],[type=checkbox],[type=file]),select'); };
+function rendre(force) {
+  if (!force && (glisse || saisieEnCours())) { aRendre = true; return; }
+  aRendre = false;
+  const z = $('#vue'), defiles = Object.fromEntries($$('[data-defile]', z).map(e => [e.dataset.defile, e.scrollLeft]));
+  $('#bandeau').innerHTML = bandeau();
+  if (magasin.mode === 'chargement' || (magasin.mode === 'db' && !magasin.pret() && !COLLECTIONS.some(c => S[c].size))) {
+    z.innerHTML = magasin.lent || magasin.erreur ? `<section class="page"><div class="vide"><p>${magasin.erreur ? "Tes données ne sont pas joignables. Recharge l'application." : 'Connexion à ton espace plus longue que prévu. Vérifie ta connexion internet.'}</p></div></section>` : '<div class="charge" role="status" aria-label="Ouverture"><i></i><i></i><i></i></div>';
+    return;
+  }
+  z.innerHTML = VUES[ui.vue][1]();
+  z.dataset.vue = ui.vue;
+  $$('[data-defile]', z).forEach(e => { if (defiles[e.dataset.defile]) e.scrollLeft = defiles[e.dataset.defile]; });
+  $$('#rail [data-v]').forEach(b => b.dataset.v === ui.vue ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const n = cartesDues().length; $('#n-cartes').textContent = n > 99 ? '99+' : n || '';
+  typo(z); $$('[data-fil]', z).forEach(e => peindreFil(e.dataset.fil)); if (quiz?.lieu === 'cartes') peindreQuiz(); peindreMinuteur();
+}
+function bandeau() {
+  if (magasin.mode === 'demo') return `<div><span>Exemple avec des données fictives : rien n'est enregistré.</span>${bouton('quitterDemo', "Quitter l'exemple", { c: 'creme' })}</div>`;
+  if (magasin.mode === 'local' && window.claude?.use) return "<div><span>Ton espace en ligne n'est pas joignable : ce que tu fais ici reste sur cet appareil.</span></div>";
+  if (magasin.mode === 'db' && magasin.erreur) return "<div><span>Connexion perdue. Recharge l'application avant de continuer.</span></div>";
+  if (magasin.mode === 'db' && !magasin.pret() && magasin.lent) return '<div><span>Synchronisation en attente : ces données peuvent être anciennes.</span></div>';
+  return '';
+}
+let prevu = false;
+magasin.surChange = quoi => {
+  if (quoi === 'chats') { $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); if (ui.vue !== 'agent') return; const t = $('.col-chat .titre'); if (t && !!$('[data-a=viderFil]', t) !== !!tours('principal').length) { const b = $('[data-a=viderFil]', t); b ? b.remove() : t.insertAdjacentHTML('beforeend', bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } })); } return; }
+  if (prevu) return; prevu = true;
+  requestAnimationFrame(() => { prevu = false; rendre(); if (ui.seance && !S.seances.has(ui.seance) && magasin.pret()) { ui.seance = null; rendreSeance(); } });
+};
+function aller(v) {
+  if (!VUES[v]) v = 'jour';
+  const change = v !== ui.vue; ui.vue = v;
+  if (change) { document.activeElement?.blur?.(); if (quiz?.lieu === 'cartes') { ctlCorrection?.abort(); quiz = null; } scrollTo(0, 0); }
+  try { if (location.hash !== '#' + VUES[v][2]) history.replaceState(null, '', '#' + VUES[v][2]); } catch { /* cadre restreint */ }
+  rendre(true);
+}
+const vueDuHash = () => Object.keys(VUES).find(k => '#' + VUES[k][2] === location.hash);
+
+/* ---------- Messages ---------- */
+const zToast = $('#toast'); let finToast;      // gardé en référence : il voyage entre la page et le dialogue ouvert
+function toast(texte, action, f) {
+  const z = zToast; clearTimeout(finToast);
+  z.innerHTML = `<span>${esc(texte)}</span>${action ? `<button type="button" class="b lien">${esc(action)}</button>` : ''}`; typo(z);
+  const cible = dlg && $('#dlg').open ? $('#dlg') : document.body; if (z.parentElement !== cible) cible.append(z);
+  z.hidden = false; z.onclick = () => { z.hidden = true; };
+  if (action) $('button', z).onclick = () => { z.hidden = true; f(); };
+  finToast = setTimeout(() => { z.hidden = true; }, action ? 9000 : 5000);
+}
+
+/* ---------- Dialogues ---------- */
+function remplirDlg(html) { const z = $('#dlg'); document.body.append(zToast); z.innerHTML = html; if (!z.open) z.showModal(); if (!zToast.hidden) z.append(zToast); }
+function ouvrir(nom, args = {}) {
+  const d = D[nom], z = $('#dlg'); if (!d) return;
+  if ((nom === 'seance' && args.id && !S.seances.has(args.id)) || (nom === 'bilan' && !S.seances.has(args.id))) return;
+  dlg = { nom, args };
+  z.className = d.large ? 'large' : '';
+  remplirDlg(`<form method="dialog" novalidate><header><h2>${esc(d.titre(args))}</h2>${bouton('fermer', '', { i: 'fermer', c: 'rond', label: 'Fermer' })}</header><div class="corps-d">${d.corps(args)}</div>
+    <footer>${d.suppr && args.id ? bouton('supprimer', 'Supprimer', { c: 'lien', i: 'suppr' }) : ''}<span></span>${d.plus?.(args) || ''}<button type="submit" class="b plein"><span>${d.valider?.(args) || 'Enregistrer'}</span></button></footer></form>`);
+  typo(z);
+  $('.corps-d', z).scrollTop = 0;
+}
+function fermer() { dlg = null; ctlAttente?.abort(); ctlAttente = null; const z = $('#dlg'); document.body.append(zToast); if (z.open) z.close(); z.innerHTML = ''; }
+async function patienter(texte, travail) {
+  const z = $('#dlg'), ctl = ctlAttente = new AbortController(), source = dlg;
+  const valeurs = lireForm(); dlg = { nom: 'attente' }; z.className = '';
+  remplirDlg(`<div class="attente"><div class="charge"><i></i><i></i><i></i></div><p>${esc(texte)}…</p>${bouton('fermer', 'Annuler')}</div>`);
+  try { await travail(ctl.signal); }
+  catch (e) {
+    if (e?.code === 'cancelled' || ctl.signal.aborted) return;
+    if (source && D[source.nom] && source.nom !== 'attente') { ouvrir(source.nom, source.args); remplirForm(valeurs); } else fermer();
+    toast(e?.code === 'quota_exceeded' ? "L'espace est plein : supprime d'anciens cours, puis réessaie." : e?.code || !(e instanceof Error) ? messageIA(e) : e.message);
+  } finally { if (ctlAttente === ctl) ctlAttente = null; }
+}
+const lireForm = () => { const f = $('#dlg form'); return f ? Object.fromEntries(new FormData(f)) : {}; };
+function remplirForm(v) { const f = $('#dlg form'); if (!f || !v) return; for (const e of f.elements) { if (!e.name || e.type === 'file') continue; if (e.type === 'radio') e.checked = v[e.name] === e.value; else if (e.type === 'checkbox') e.checked = e.name in v; else if (e.name in v) e.value = v[e.name]; } }
+
+/* ---------- Actions ---------- */
+const A = {
+  aller: d => aller(d.v), ouvrir: ({ a, n, ...args }) => ouvrir(n, args), fermer,
+  demo() { chargerDemo(); }, quitterDemo() { location.hash = ''; location.reload(); },
+  voirSemaine(d) { ui.semaine = d.d; aller('planning'); },
+  semaine(d) { ui.semaine = +d.n ? plus(ui.semaine, +d.n) : auj(); rendre(true); },
+  creerIci(d, el, ev) {
+    if (d.date < auj()) return;
+    const g = $('.grille'), r = el.getBoundingClientRect(), h0 = +g.dataset.h0, h1 = +g.dataset.h1, m = h0 * 60 + (ev.clientY - r.top) / r.height * (h1 - h0) * 60;
+    ouvrir('seance', { date: d.date, debut: enHeure(borne(Math.floor(m / 30) * 30, 0, 1410)) });
+  },
+  replacer() {
+    const { actions, perdues } = replacerManquees();
+    if (!actions.length) return toast('Aucun créneau libre avant tes examens. Élargis tes disponibilités.');
+    ouvrir('proposition', { titre: 'Replanifier les séances manquées', actions, note: perdues ? `${pluriel(perdues, 'séance ne trouve', 'séances ne trouvent')} pas de place avant l'examen.` : '' });
+  },
+  planLocal() { const r = 'refaire' in lireForm(), a = repartir(slotsPlan(r)); a.length ? ouvrir('proposition', { actions: [...vidage(r), ...a] }) : toast('Aucun créneau libre avant tes examens.'); },
+  detecter() {
+    if (!S.documents.size) return ouvrir('import');
+    dlg = null;
+    patienter('Ton agent parcourt tes documents', async signal => { const a = await detecterMatieres(signal); if (!a.length) { fermer(); return toast('Aucune matière trouvée dans tes documents.'); } ouvrir('proposition', { titre: 'Matières trouvées', actions: a }); });
+  },
+  supprimer() {
+    const { nom, args: { id } } = dlg, c = D[nom].suppr, avant = [];
+    const oter = (col, k) => { avant.push([col, k, S[col].get(k)]); magasin.effacer(col, k); };
+    if (!magasin.peutEcrire()) return;
+    if (c === 'matieres') { seances().filter(s => s.matiere === id && etatDe(s) === 'prevue').forEach(s => oter('seances', s.id)); [...S.cartes.values()].filter(x => x.matiere === id).forEach(x => oter('cartes', x.id)); }
+    const parts = S[c].get(id)?.parts; oter(c, id); fermer();
+    let annule = false;
+    if (c === 'documents') setTimeout(() => { if (!annule) magasin.effacerTexte(id, parts); }, 9500);
+    toast({ matieres: 'Matière supprimée, avec ses séances à venir et ses cartes.', seances: 'Séance supprimée.', cartes: 'Carte supprimée.', series: 'Série supprimée. Ses cartes sont conservées.', documents: 'Document supprimé.' }[c], 'Annuler', () => { annule = true; avant.forEach(([col, k, v]) => magasin.ecrire(col, k, v)); });
+  },
+  noterSujet(d) { const m = S.matieres.get(d.id), v = +d.v; magasin.modifier('matieres', d.id, { sujets: m.sujets.map((s, i) => i === +d.i ? { ...s, maitrise: s.maitrise === v ? v - 1 : v } : s) }); },
+  async exporterICS() { enregistrerFichier('planning-etude.ics', versICS()); },
+  async sauvegarder() {
+    const o = { app: 'etude', version: 1, date: auj(), donnees: Object.fromEntries(COLLECTIONS.map(c => [c, Object.fromEntries(S[c])])), textes: {} };
+    try { for (const id of S.documents.keys()) o.textes[id] = await magasin.lireTexte(id); } catch { return toast('Tes cours ne sont pas tous joignables. Réessaie.'); }
+    enregistrerFichier(`etude-${auj()}.json`, JSON.stringify(o));
+  },
+  /* agent */
+  piste(d) { ui.agentOnglet = 'discussion'; aller('agent'); envoyer('principal', d.q); },
+  envoyerPiste: d => envoyer(d.f, d.q), arreterFil: d => fil(d.f).enCours?.abort(),
+  reessayerFil(d) { const t = tours(d.f), i = t.findLastIndex(m => m.role === 'user'); if (i < 0) return; const q = t[i].content; ecrireTours(d.f, t.slice(0, i)); envoyer(d.f, q); },
+  viderFil(d) { const t = tours(d.f); if (fil(d.f).enCours) return toast("Attends la fin de la réponse, ou arrête-la."); fil(d.f).erreur = ''; ecrireTours(d.f, []); toast('Nouvelle discussion.', 'Annuler', () => ecrireTours(d.f, t)); },
+  examiner(d) { const m = tours(d.f)[d.i]; if (!m) return; const a = nettoyerActions(m.actions); a.length ? ouvrir('proposition', { actions: a, f: d.f, i: d.i }) : toast('Cette proposition est dépassée. Demandes-en une nouvelle.'); },
+  refuser(d) { ecrireTours(d.f, tours(d.f).map((m, i) => i === +d.i ? { ...m, etat: 'refusee' } : m)); },
+  ongletAgent(d) { ui.agentOnglet = d.o; rendre(true); },
+  retirerFichier(d) { imports.splice(+d.i, 1); peindreImports(); },
+  /* cartes */
+  reviser(d) { const f = c => (!d.m || c.matiere === d.m) && (!d.g || genreDe(c) === d.g), l = (d.libre ? melanger(cartes(f)) : cartesDues(f)).slice(0, 40).map(c => c.id); if (!l.length) return; aller('cartes'); lancerQuiz(l, 'cartes', { titre: d.g ? GENRES[d.g].nom : d.m ? nomMatiere(d.m) : 'Révision' }); rendre(true); scrollTo(0, 0); },
+  lancerSerie: d => lancerSerie(d.id, !!d.force), garderSerie() { const id = garderSerie(lireForm(), dlg.args); if (id) { fermer(); aller('cartes'); toast('Série enregistrée.'); } },
+  refaireRatees() { lancerQuiz(quiz.res.filter(r => r.note !== 'acquis' && S.cartes.has(r.id)).map(r => r.id), quiz.lieu, { titre: 'À retravailler' }); quiz.lieu === 'seance' ? peindrePanneau() : rendre(true); },
+  tourner(d, el) { quiz.verso = !quiz.verso; quiz.revele = true; el.classList.toggle('tournee', quiz.verso); $('.recto', el).setAttribute('aria-hidden', quiz.verso); $('.verso', el).setAttribute('aria-hidden', !quiz.verso); $('.sous-flash').hidden = true; $('.apres-flash').hidden = false; },
+  inverser() { quiz.inverse = !quiz.inverse; memoire.ecrire('inverse', quiz.inverse || null); peindreQuiz(); }, corriger, annulerCorrection() { ctlCorrection?.abort(); quiz.attente = false; peindreQuiz(); },
+  genreSeance(d) { ui.genreSeance = d.g; peindrePanneau(); },
+  finQuiz() { ctlCorrection?.abort(); const l = quiz?.lieu; quiz = null; l === 'seance' ? peindrePanneau() : rendre(true); },
+  reveler() { quiz.revele = true; peindreQuiz(); }, choisir(d) { quiz.choix = +d.i; quiz.revele = true; peindreQuiz(); },
+  noter: d => repondre(d.v), suivante: () => repondre(quiz.choix === carteEnCours()?.bonne ? 'acquis' : 'revoir'),
+  /* séance */
+  demarrer(d) { fermer(); demarrerSeance(d.id); }, reprendre() { if (mn) demarrerSeance(mn.seanceId); },
+  quitterSeance() { const s = ui.seance; if (mn?.seanceId === s && msTravail() > 60000 && S.seances.get(s)?.etat !== 'faite') magasin.modifier('seances', s, { minutes: Math.round(msTravail() / 60000) }); if (mn && !mn.marche && !msTravail()) { mn = null; garderMn(); } ui.seance = null; quiz = null; rendreSeance(); rendre(true); },
+  minuterie: basculer, cycle: d => regler(d.v), muet() { memoire.ecrire('muet', memoire.lire('muet') ? null : 1); peindreMinuteur(); },
+  passerPause() { Object.assign(mn, { phase: 'travail', acc: 0, marche: false }); garderMn(); basculer(); },
+  zen() { ui.zen = !ui.zen; $('#seance').classList.toggle('zen', ui.zen); },
+  panneau(d) { sauverNotes.flush?.(); ui.panneau = d.p; peindrePanneau(); },
+  cocher(d) { const s = S.seances.get(ui.seance); magasin.modifier('seances', s.id, { etapes: s.etapes.map((e, i) => i === +d.i ? { ...e, fait: !e.fait } : e) }); peindrePanneau(); },
+  etapesSimples() { magasin.modifier('seances', ui.seance, { etapes: etapesSimples(S.seances.get(ui.seance)) }); peindrePanneau(); },
+  etapesAgent: () => dansPanneau('etapes', async (s, signal) => { magasin.modifier('seances', s.id, { etapes: await etapesAgent(s, signal) }); }),
+  quizSeance() { const s = S.seances.get(ui.seance); lancerQuiz(cartesDues(c => c.matiere === s.matiere).slice(0, 20).map(c => c.id), 'seance'); peindrePanneau(); },
+  quizAgent: () => dansPanneau('cartes', async (s, signal) => { const ids = ajouterCartes(await cartesAgent({ matieres: [s.matiere], sujet: s.sujet || s.objectif || '', nombre: 5, genres: [ui.genreSeance] }, signal)); if (ui.seance === s.id) lancerQuiz(ids, 'seance'); }),
+  annulerAttente() { ctlPanneau?.abort(); }
+};
+let ctlPanneau = null;
+async function dansPanneau(nom, f) {
+  if (ui.attente) return toast('Ton agent termine déjà une demande.');
+  const s = S.seances.get(ui.seance); if (!s || !magasin.peutEcrire()) return;
+  ctlPanneau = new AbortController(); ui.attente = nom; peindrePanneau();
+  try { await f(s, ctlPanneau.signal); } catch (e) { if (e?.code !== 'cancelled') toast(messageIA(e)); }
+  ui.attente = null; ctlPanneau = null; if (['etapes', 'tester'].includes(ui.panneau)) peindrePanneau();
+}
+async function enregistrerFichier(filename, data) {
+  const dl = await claude.use('downloads').catch(() => null); if (!dl) return toast("L'enregistrement de fichiers n'est pas disponible ici.");
+  try { await dl.save({ filename, data }); toast(filename.endsWith('.ics') ? 'Fichier prêt. Ouvre-le pour ajouter tes séances à Calendrier.' : 'Copie enregistrée.'); }
+  catch (e) { if (e.code !== 'declined') toast("Le fichier n'a pas pu être enregistré. Réessaie."); }
+}
+
+/* ---------- Saisies ---------- */
+const attendre = (f, ms) => { let t, arg; const g = (...a) => { arg = a; clearTimeout(t); t = setTimeout(() => { t = null; f(...arg); }, ms); }; g.flush = () => { if (t) { clearTimeout(t); t = null; f(...arg); } }; return g; };
+const sauverNotes = attendre((id, v) => magasin.modifier('seances', id, { notes: v.slice(0, 40000) }), 700);
+const sauverAgent = attendre(() => { const f = $('#f-agent'); if (f) enregistrerAgent(f); }, 700);
+function enregistrerAgent(f) { const v = Object.fromEntries(new FormData(f)); magasin.ecrire('reglages', 'agent', { ...agent(), nom: v.nom.trim() || 'Mon agent', consignes: v.consignes.slice(0, 60000), ton: v.ton, longueur: v.longueur, chercher: 'chercher' in v }); }
+const SAISIES = {
+  notes: e => sauverNotes(ui.seance, e.value), reglerAgent: () => sauverAgent(),
+  recherche(e) { ui.recherche = e.value; $('#liste-cartes').innerHTML = listeCartes(cartesFiltrees()); },
+  reponse(e) { quiz.texte = e.value; }
+};
+const CHANGES = {
+  reglerAgent: () => { sauverAgent(); sauverAgent.flush(); }, filtre(e) { ui.filtre = e.value; e.blur(); rendre(true); }, filtreGenre(e) { ui.filtreGenre = e.value; e.blur(); rendre(true); },
+  compte() { const z = $('#compte-serie'); if (z) { z.textContent = texteCompte(serieDuForm(lireForm())); typo(z); } },
+  genreCarte(e) { const v = lireForm(), a = { ...dlg.args, genre: e.value }; ouvrir('carte', a); remplirForm({ bonne: '0', ...v }); $(`#dlg [name=genre][value=${e.value}]`).focus(); },
+  activerDoc: e => magasin.modifier('documents', e.dataset.id, { actif: e.checked }),
+  majSujets(e) { $('#s-sujets').innerHTML = listeSujets('s-liste', e.value); $('#s-sujet').value = ''; },
+  fichiers(e) { ajouterFichiers(e.files); e.value = ''; }, importType(e) { imports[e.dataset.i].type = e.value; peindreImports(); }, importMat(e) { imports[e.dataset.i].matiere = e.value; },
+  async restaurer(e) {
+    const f = e.files[0]; e.value = ''; if (!f || !magasin.peutEcrire()) return;
+    try {
+      const o = JSON.parse(await f.text()); if (o.app !== 'etude') throw 0;
+      for (const [id, t] of Object.entries(o.textes || {})) await magasin.ecrireTexte(id, String(t));
+      let n = 0; for (const c of COLLECTIONS) for (const [id, v] of Object.entries(o.donnees?.[c] || {})) if (/^[\w-]+$/.test(id) && v && typeof v === 'object') { magasin.ecrire(c, id, v); n++; }
+      toast(`${pluriel(n, 'élément restauré', 'éléments restaurés')}.`);
+    } catch { toast("Ce fichier n'est pas une copie de cette application."); }
+  }
+};
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]'); if (!el || el.disabled || glisse?.actif) return;
+  if (el.dataset.a === 'creerIci' && ev.target.closest('.blocs')) return;
+  A[el.dataset.a]?.({ ...el.dataset }, el, ev);
+});
+document.addEventListener('input', ev => { const e = ev.target; if (e.closest('.compo')) { ui.brouillons[e.closest('.compo').dataset.f] = e.value; grandir(e); } if (e.dataset.i in SAISIES) SAISIES[e.dataset.i](e); });
+document.addEventListener('change', ev => { const e = ev.target; if (e.dataset.c in CHANGES) CHANGES[e.dataset.c](e); });
+document.addEventListener('focusout', () => setTimeout(() => { if (aRendre && !saisieEnCours()) rendre(); }, 150));
+const grandir = e => { e.style.height = 'auto'; e.style.height = Math.min(180, e.scrollHeight) + 'px'; };
+document.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (f.matches('.compo')) {
+    const t = $('textarea', f), cle = f.dataset.f; if (!t.value.trim()) return;
+    if (fil(cle).enCours) return toast('Ton agent répond encore.');
+    const v = t.value; t.value = ''; ui.brouillons[cle] = ''; grandir(t); envoyer(cle, v); return;
+  }
+  if (f.closest('#dlg') && dlg && D[dlg.nom]) {
+    const mauvais = [...f.elements].find(e => e.willValidate && !e.checkValidity());
+    if (mauvais) { toast(mauvais.type === 'radio' ? 'Choisis ton niveau de maîtrise.' : 'Complète le champ indiqué.'); mauvais.focus(); return; }
+    if (!$('.b', zToast)) zToast.hidden = true;      // une remarque sur la saisie précédente n'a plus lieu d'être
+    const r = D[dlg.nom].envoi(lireForm(), dlg.args);
+    if (r && r !== 'garder') fermer();
+  }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target.matches('.compo textarea') && matchMedia('(pointer:fine)').matches) { ev.preventDefault(); ev.target.form.requestSubmit(); } });
+$('#dlg').addEventListener('cancel', ev => { ev.preventDefault(); fermer(); });
+$('#dlg').addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget && dlg?.nom !== 'attente' && ['seance', 'matiere'].includes(dlg?.nom) && !Object.values(lireForm()).some(Boolean)) fermer(); });
+document.addEventListener('dragover', ev => { if (ev.dataTransfer?.types.includes('Files')) ev.preventDefault(); });
+document.addEventListener('drop', ev => { if (!ev.dataTransfer?.files.length) return; ev.preventDefault(); if (dlg?.nom !== 'import') ouvrir('import'); ajouterFichiers(ev.dataTransfer.files); });
+
+/* ---------- Déplacer une séance : appui long au doigt, glisser direct à la souris ou au trackpad ---------- */
+document.addEventListener('pointerdown', ev => {
+  const el = ev.target.closest('[data-glisse]'); if (!el || ev.button || S.seances.get(el.dataset.glisse)?.etat === 'faite') return;
+  const g = { el, id: el.dataset.glisse, x: ev.clientX, y: ev.clientY, dy: ev.clientY - el.getBoundingClientRect().top, actif: false, tactile: ev.pointerType !== 'mouse', pid: ev.pointerId };
+  if (g.tactile) g.t = setTimeout(() => activer(g), 320);
+  glisse = g;
+});
+function activer(g) { if (glisse !== g) return; g.actif = true; g.el.classList.add('leve'); navigator.vibrate?.(10); }
+document.addEventListener('pointermove', ev => {
+  const g = glisse; if (!g || ev.pointerId !== g.pid) return;
+  const loin = Math.hypot(ev.clientX - g.x, ev.clientY - g.y) > 6;
+  if (!g.actif) { if (!loin) return; if (g.tactile) { clearTimeout(g.t); glisse = null; return; } activer(g); }
+  const p = document.elementsFromPoint(ev.clientX, ev.clientY).find(e => e.matches?.('.piste')); if (!p || p.dataset.date < auj()) return;
+  const gr = $('.grille'), h0 = +gr.dataset.h0, h1 = +gr.dataset.h1, r = p.getBoundingClientRect(), s = S.seances.get(g.id);
+  const m = borne(Math.round((h0 * 60 + (ev.clientY - g.dy - r.top) / r.height * (h1 - h0) * 60) / 15) * 15, h0 * 60, h1 * 60 - s.duree);
+  g.date = p.dataset.date; g.debut = enHeure(m);
+  if (g.el.parentElement !== p) p.append(g.el);
+  g.el.style.top = (m - h0 * 60) / ((h1 - h0) * 60) * 100 + '%'; g.el.dataset.heure = g.debut;
+});
+document.addEventListener('touchmove', ev => { if (glisse?.actif) ev.preventDefault(); }, { passive: false });
+function lacher(ev) {
+  const g = glisse; if (!g || ev.pointerId !== g.pid) return; clearTimeout(g.t);
+  if (!g.actif) { glisse = null; if (aRendre) rendre(); return; }
+  setTimeout(() => {
+    glisse = null; const s = S.seances.get(g.id);
+    if (ev.type === 'pointerup' && s && g.date && (g.date !== s.date || g.debut !== s.debut)) {
+      const { date, debut } = s, c = chevauche({ ...s, date: g.date, debut: g.debut });
+      if (magasin.modifier('seances', g.id, { date: g.date, debut: g.debut })) toast(`Déplacée au ${fCourt(g.date)}, ${g.debut}.${c ? ` Elle chevauche ${nomMatiere(c.matiere)}.` : ''}`, 'Annuler', () => magasin.modifier('seances', g.id, { date, debut }));
+    }
+    rendre(true);
+  }, 0);
+}
+document.addEventListener('pointerup', lacher); document.addEventListener('pointercancel', lacher);
+document.addEventListener('contextmenu', ev => { if (ev.target.closest('[data-glisse]')) ev.preventDefault(); });
+
+/* ---------- Exemple : données fictives, en mémoire seulement ---------- */
+function chargerDemo() {
+  magasin.mode = 'demo'; mn = null; for (const c of COLLECTIONS) S[c] = new Map();
+  const M = [['bio', 'Biologie cellulaire', 9, '09:00', 'Salle B-204', 4, 24, ['Membrane et transport', 'Respiration cellulaire', 'Cycle cellulaire', 'Expression des gènes'], [4, 2, 3, 1]], ['stat', 'Statistiques', 14, '13:30', 'Gymnase', 5, 30, ['Probabilités conditionnelles', 'Lois usuelles', "Intervalles de confiance", "Tests d'hypothèse"], [3, 3, 1, 0]], ['hist', 'Histoire contemporaine', 17, '09:00', 'Amphi 3', 2, 14, ['Guerre froide', 'Décolonisation', 'Construction européenne'], [4, 3, 2]], ['chi', 'Chimie organique', 23, '14:00', 'Salle A-110', 4, 28, ['Nomenclature', 'Stéréochimie', 'Substitutions et éliminations', 'Spectroscopie'], [5, 2, 1, 0]]];
+  M.forEach(([id, nom, j, h, lieu, diff, o, su, ma], i) => S.matieres.set(id, { id, nom, examDate: plus(auj(), j), examHeure: h, lieu, difficulte: diff, objectifH: o, teinte: i, maitrise: 0, sujets: su.map((n, k) => ({ nom: n, maitrise: ma[k] })) }));
+  S.reglages.set('dispos', { id: 'dispos', ...DISPOS_DEFAUT, jours: { ...DISPOS_DEFAUT.jours, 5: [['16:00', '19:00']] } });
+  S.reglages.set('agent', { id: 'agent', ...AGENT_DEFAUT, nom: 'Mentor', consignes: "Tu es mon tuteur. Fais-moi d'abord rappeler ce que je sais, puis corrige. Termine chaque explication par une question d'examen possible." });
+  const passees = [[-6, 'bio', 75], [-5, 'stat', 60], [-5, 'chi', 45], [-4, 'bio', 50], [-3, 'hist', 60], [-2, 'stat', 95], [-2, 'chi', 60], [-1, 'bio', 60]];
+  passees.forEach(([j, m, min], i) => { const su = S.matieres.get(m).sujets[i % 3].nom; S.seances.set('p' + i, { id: 'p' + i, date: plus(auj(), j), debut: i === 2 || i === 6 ? '19:30' : '18:00', duree: 60, matiere: m, sujet: su, objectif: 'Comprendre et résumer : ' + su, etat: 'faite', minutes: min, etapes: [], notes: '', bilan: { maitrise: 3, difficultes: '' } }); });
+  S.seances.set('r1', { id: 'r1', date: plus(auj(), -1), debut: '19:15', duree: 60, matiere: 'hist', sujet: 'Décolonisation', objectif: 'Chronologie de la décolonisation en Afrique', etat: 'prevue', etapes: [], notes: '' });
+  repartir(creneaux(auj(), plus(auj(), 22))).forEach((a, i) => S.seances.set('f' + i, { id: 'f' + i, date: a.date, debut: a.debut, duree: a.duree, matiere: a.matiere, sujet: a.sujet, objectif: a.objectif, etat: 'prevue', etapes: [], notes: '' }));
+  const C = [['definition', 'bio', 'Membrane et transport', 'Osmose', "Déplacement net de l'eau à travers une membrane semi-perméable, du milieu le moins concentré vers le plus concentré en solutés."], ['definition', 'stat', "Tests d'hypothèse", 'Valeur p', "Probabilité d'obtenir un résultat au moins aussi extrême que celui observé, si l'hypothèse nulle est vraie."], ['definition', 'chi', 'Stéréochimie', 'Énantiomères', "Deux molécules images l'une de l'autre dans un miroir, mais non superposables."], ['definition', 'hist', 'Guerre froide', 'Endiguement', "Politique américaine lancée en 1947 pour contenir l'expansion du communisme."],
+    ['qcm', 'bio', 'Respiration cellulaire', 'Où se déroule le cycle de Krebs ?', 'La glycolyse a lieu dans le cytosol, puis le pyruvate entre dans la matrice mitochondriale.', ['Dans le cytosol', 'Dans la matrice mitochondriale', 'Sur la membrane externe', 'Dans le noyau'], 1], ['qcm', 'hist', 'Guerre froide', 'En quelle année a lieu la crise des missiles de Cuba ?', 'Elle dure treize jours, en octobre 1962.', ['1956', '1959', '1962', '1968'], 2], ['qcm', 'chi', 'Stéréochimie', 'Combien de stéréoisomères au maximum pour 3 carbones asymétriques ?', '2³ = 8, moins les éventuelles formes méso.', ['3', '6', '8', '9'], 2],
+    ['ouverte', 'bio', 'Membrane et transport', 'Compare le transport passif et le transport actif.', "Le transport passif suit le gradient de concentration, sans énergie (diffusion, osmose). Le transport actif va contre le gradient et consomme de l'ATP (pompe Na⁺/K⁺)."], ['ouverte', 'stat', 'Probabilités conditionnelles', 'Énonce la formule de Bayes et explique à quoi elle sert.', "P(A|B) = P(B|A) × P(A) / P(B), avec P(B) > 0. Elle met à jour la probabilité d'une hypothèse à partir d'une observation."]];
+  C.forEach(([type, m, su, q, r, choix, bonne], i) => S.cartes.set('c' + i, { id: 'c' + i, type, matiere: m, sujet: su, q, r, ...(choix ? { choix, bonne } : {}), boite: i % 3, due: i % 4 === 3 ? plus(auj(), 2) : auj(), vues: i, ratees: i % 3 ? 0 : 1, cree: 1 }));
+  S.series.set('q1', { id: 'q1', nom: 'Quiz du dimanche', matieres: ['bio', 'stat', 'hist', 'chi'], genres: ['definition', 'qcm'], nombre: 5, source: 'revoir', maj: 2, resultats: [[2, 5], [3, 5], [3, 5], [4, 5]].map(([ok, total], i) => ({ ok, total, date: i })) });
+  S.series.set('q2', { id: 'q2', nom: 'Sciences, réponses rédigées', matieres: ['bio', 'chi'], genres: ['ouverte'], nombre: 10, source: 'revoir', maj: 1, resultats: [] });
+  S.documents.set('d1', { id: 'd1', titre: 'Notes de biologie, chapitres 1 à 6', type: 'cours', matiere: 'bio', parts: 1, taille: 41000, actif: true, cree: 2 }); magasin.textesMem.set('d1', 'Le cycle de Krebs se déroule dans la matrice mitochondriale.');
+  S.documents.set('d2', { id: 'd2', titre: 'Plan de cours, statistiques', type: 'plan', matiere: 'stat', parts: 1, taille: 6200, actif: true, cree: 1 }); magasin.textesMem.set('d2', "Plan de cours de statistiques.");
+  aller('jour'); rendre(true);
+}
+
+/* ---------- Démarrage ---------- */
+function demarrer(etat) {
+  ui.vue = vueDuHash() || 'jour';
+  if (etat?.ui) { Object.assign(ui, etat.ui); if (etat.demo) chargerDemo(); }
+  $('#rail').innerHTML = Object.entries(VUES).map(([k, [t]]) => `<button type="button" data-a="aller" data-v="${k}">${ico(k)}<span>${t}</span>${k === 'cartes' ? '<b id="n-cartes"></b>' : ''}</button>`).join('') + `<button type="button" id="rappel-seance" data-a="reprendre" hidden>${ico('lire')}<span></span></button>`;
+  rendre(true);
+  const surEtat = magasin.surChange; let repris = false;
+  magasin.surChange = q => {
+    surEtat(q);
+    if (repris || !magasin.pret()) return; repris = true;
+    if (mn && !S.seances.has(mn.seanceId)) { mn = null; garderMn(); }
+    if (etat?.quiz) { quiz = etat.quiz; rendre(true); }
+    if (etat?.ui?.seance && S.seances.has(etat.ui.seance)) { rendreSeance(); }
+    if (etat?.dlg && D[etat.dlg.nom] && etat.dlg.nom !== 'import') { ouvrir(etat.dlg.nom, etat.dlg.args); remplirForm(etat.valeurs); }
+  };
+  magasin.ouvrir();
+  window.claude?.use?.('downloads').then(d => { ui.export = !!d; if (d) rendre(); }).catch(() => {});
+  window.claude?.use?.('sample').then(f => { ia.fn = f; }).catch(() => { ia.fn = null; });
+}
+addEventListener('hashchange', () => { const v = vueDuHash(); if (v && v !== ui.vue) aller(v); });
+let largeur = innerWidth; addEventListener('resize', () => { if (innerWidth !== largeur) { largeur = innerWidth; rendre(); } });
+setInterval(() => { if (!document.hidden && ['jour', 'planning'].includes(ui.vue) && !dlg && !ui.seance) rendre(); }, 60000);
+addEventListener('pagehide', () => { sauverNotes.flush(); sauverAgent.flush(); });
+const { hot } = window.claude || {};
+hot?.snapshot?.(() => ({ quiz: quiz && { ...quiz, attente: false }, ui: { ...ui, attente: null }, demo: magasin.mode === 'demo', dlg: dlg?.nom === 'attente' ? null : dlg, valeurs: dlg ? lireForm() : null }));
+hot?.ready ? hot.ready(demarrer) : demarrer(hot?.data);

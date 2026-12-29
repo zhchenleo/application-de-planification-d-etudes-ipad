@@ -1,0 +1,17 @@
+require('./commun')('local et gestes', async (p, ok, B) => {
+  await p.click('[data-n=matiere]'); await p.click('dialog [type=submit]'); ok('nom exigé', await p.isVisible('text=Complète le champ')); await p.fill('#m-nom', 'Droit "civil" <i>'); await p.fill('#m-date', await p.evaluate(() => plus(auj(), 8))); await p.fill('#m-sujets', 'Contrats\n- Biens\nContrats'); await p.click('dialog [type=submit]'); await p.waitForTimeout(100);
+  ok('sujets dédoublonnés', await p.evaluate(() => matieres()[0].sujets.map(s => s.nom).join() === 'Contrats,Biens')); await p.reload(); await p.waitForTimeout(300); ok('conservé sur l’appareil', await p.evaluate(() => S.matieres.size === 1 && magasin.mode === 'local'));
+  await p.click('#rail [data-v=planning]'); await p.click('[data-a=semaine][data-n="7"]'); await p.waitForTimeout(80);
+  const piste = p.locator('.piste').nth(1), r = await piste.boundingBox(); await piste.click({ position: { x: 30, y: r.height * .4 } }); await p.fill('#s-obj', 'Cas pratique'); await p.click('dialog [type=submit]'); await p.waitForTimeout(100); const a = await p.evaluate(() => seances()[0]); ok('toucher la grille crée une séance', !!a, a);
+  const bl = p.locator('.blocs[data-glisse]'), q = await bl.boundingBox(), cible = await p.locator('.piste').nth(3).boundingBox();
+  await p.mouse.move(q.x + 20, q.y + 10); await p.mouse.down(); await p.mouse.move(q.x + 60, q.y + 40, { steps: 3 }); await p.mouse.move(cible.x + 40, q.y + 10, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
+  const b = await p.evaluate(() => seances()[0]); ok('glisser à la souris', b.date === await p.evaluate(d => plus(d, 2), a.date) && !(await p.evaluate(() => $('#dlg').open)), [a.date, b.date]); await p.click('#toast button'); await p.waitForTimeout(80); ok('déplacement annulé', (await p.evaluate(() => seances()[0].date)) === a.date);
+  // appui long au doigt
+  const c = await p.context().newCDPSession(p), q2 = await bl.boundingBox(), t = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await t('touchStart', q2.x + 20, q2.y + 10); await p.waitForTimeout(450); for (let i = 1; i <= 6; i++) await t('touchMove', q2.x + 20 + (cible.x + 40 - q2.x - 20) * i / 6, q2.y + 10); await t('touchEnd'); await p.waitForTimeout(150); ok('appui long au doigt', (await p.evaluate(() => seances()[0].date)) === b.date, await p.evaluate(() => seances()[0]));
+  await bl.click(); ok('un toucher simple ouvre la séance', await p.isVisible('text=Modifier la séance')); await p.keyboard.press('Escape'); ok('Échap ferme', !(await p.evaluate(() => $('#dlg').open)));
+  await p.click('[data-n=planifier]'); await p.click('dialog [type=submit]'); await p.waitForSelector('#toast:not([hidden])'); ok('agent absent : message clair, formulaire gardé', (await p.innerText('#toast')).includes("n'est pas disponible") && await p.isVisible('#p-note')); await p.click('[data-a=fermer]');
+  // 40 matières et cartes : tenue en charge
+  const ms = await p.evaluate(() => { for (let i = 0; i < 600; i++) S.cartes.set('x' + i, { id: 'x' + i, matiere: matieres()[0].id, q: 'Question ' + i, r: 'r', sujet: '', boite: 0, due: auj() }); const t = performance.now(); aller('cartes'); return performance.now() - t; }); ok(`600 cartes affichées en ${Math.round(ms)} ms`, ms < 400);
+  await p.fill('#recherche-carte', 'Question 59'); ok('recherche', await p.locator('.lc').count() === 11); ok('champ gardé', await p.evaluate(() => document.activeElement.id === 'recherche-carte'));
+}, { faux: false });
