@@ -58,7 +58,7 @@ const carteSeance = (s, date) => {
   }
   return `<article class="seance ${e}"><time>${date ? `<small>${esc(fCourt(s.date))}</small>` : ''}${s.debut}<small>${fDuree(s.duree)}</small></time>
     <button type="button" class="corps" data-a="ouvrir" data-n="seance" data-id="${s.id}"><strong>${pastille(m)}${esc(nomMatiere(s.matiere))}</strong><span>${esc(s.objectif || s.sujet || 'Séance libre')}</span><span class="sr-only">, modifier la séance</span></button>
-    ${e === 'faite' ? `<span class="etiq">${ico('coche')}Faite</span>` : `<div class="seance-actions">${bouton('editerRapide', '', { i: 'crayon', c: 'rond subtile', label: `Modifier rapidement ${nomMatiere(s.matiere)}`, d: { id: s.id } })}${s.date <= auj() ? bouton('reporterDemain', 'Demain', { c: 'subtile', label: `Reporter ${nomMatiere(s.matiere)} à demain`, d: { id: s.id } }) : ''}${bouton('demarrer', mn?.seanceId === s.id ? 'Reprendre' : 'Commencer', { c: date || s.date > auj() ? '' : 'plein', i: 'lire', d: { id: s.id } })}</div>`}</article>`;
+    ${e === 'faite' ? `<span class="etiq">${ico('coche')}Faite</span>` : `<div class="seance-actions">${bouton('editerRapide', '', { i: 'crayon', c: 'rond subtile', label: `Modifier rapidement ${nomMatiere(s.matiere)}`, d: { id: s.id } })}${s.date <= auj() && reportable(s) ? bouton('reporterDemain', 'Demain', { c: 'subtile', label: `Reporter ${nomMatiere(s.matiere)} à demain`, d: { id: s.id } }) : ''}${bouton('demarrer', mn?.seanceId === s.id ? 'Reprendre' : 'Commencer', { c: date || s.date > auj() ? '' : 'plein', i: 'lire', d: { id: s.id } })}</div>`}</article>`;
 };
 function formAjoutRapide() {
   const ms = matieres(); if (!ms.length) return '';

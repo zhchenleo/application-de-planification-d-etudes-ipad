@@ -134,7 +134,8 @@ const A = {
   annulerEdition() { ui.editionSeance = null; rendre(true); },
   reporterDemain(d) {
     const s = S.seances.get(d.id); if (!s || etatDe(s) === 'faite') return;
-    const { date, debut } = creneauDemain(s), avant = { date: s.date, debut: s.debut };
+    const c0 = creneauDemain(s); if (!c0) return toast(`Pas de report possible : ton examen de ${nomMatiere(s.matiere)} arrive avant.`);
+    const { date, debut } = c0, avant = { date: s.date, debut: s.debut };
     const c = chevauche({ ...s, date, debut });
     if (magasin.modifier('seances', s.id, { date, debut })) toast(`Reportée à demain, ${debut}.${c ? ` Elle chevauche ${nomMatiere(c.matiere)}.` : ''}`, 'Annuler', () => magasin.modifier('seances', s.id, avant));
   },
@@ -234,12 +235,36 @@ async function enregistrerFichier(filename, data) {
 /* ---------- Validation des sauvegardes JSON ---------- */
 const estObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const NOMS_COLLECTIONS = { matieres: 'Matières', seances: 'Séances', cartes: 'Cartes', series: 'Séries', documents: 'Documents', reglages: 'Réglages', chats: 'Discussions' };
-function normaliserEntree(c, v) {
+const texteDe = (x, max = 5000) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, max) : '';
+const listeDe = (x, f = estObjet) => (Array.isArray(x) ? x : []).filter(f);
+const nombreDe = (x, min, max, defaut) => x !== null && x !== '' && Number.isFinite(+x) ? borne(+x, min, max) : defaut;
+/* Remet chaque élément dans la forme attendue par les écrans. Retourne null s'il est inutilisable. */
+function normaliserEntree(c, v, id) {
   const o = { ...v };
-  if (c === 'matieres') { if (!Array.isArray(o.sujets)) o.sujets = []; o.nom = String(o.nom || 'Sans nom'); }
-  if (c === 'seances') { if (!Array.isArray(o.etapes)) o.etapes = []; if (typeof o.notes !== 'string') o.notes = ''; if (!(+o.duree >= 5)) o.duree = dispos().duree; }
-  if (c === 'series') { if (!Array.isArray(o.resultats)) o.resultats = []; if (!Array.isArray(o.matieres)) o.matieres = []; if (!Array.isArray(o.genres)) o.genres = []; }
-  if (c === 'cartes') { o.q = String(o.q || ''); o.r = String(o.r || ''); if (!dateValide(o.due)) o.due = auj(); if (!Number.isFinite(+o.boite)) o.boite = 0; }
+  if (c === 'matieres') {
+    Object.assign(o, { nom: texteDe(o.nom, 80) || 'Sans nom', examDate: dateValide(o.examDate) ? o.examDate : '', examHeure: heureValide(o.examHeure) ? enHeure(enMin(o.examHeure)) : '', lieu: texteDe(o.lieu, 80), teinte: Math.round(nombreDe(o.teinte, 0, 99, 0)), maitrise: nombreDe(o.maitrise, 0, 5, 0) });
+    o.sujets = listeDe(o.sujets, s => estObjet(s) && texteDe(s.nom)).map(s => ({ ...s, nom: texteDe(s.nom, 120), maitrise: nombreDe(s.maitrise, 0, 5, 0) }));
+  }
+  if (c === 'seances') {
+    if (!dateValide(o.date) || !heureValide(o.debut)) return null;
+    Object.assign(o, { debut: enHeure(enMin(o.debut)), duree: Math.round(nombreDe(o.duree, 5, 600, dispos().duree)), matiere: texteDe(o.matiere), sujet: texteDe(o.sujet), objectif: texteDe(o.objectif), notes: texteDe(o.notes, 60000), etapes: listeDe(o.etapes, e => estObjet(e) && texteDe(e.titre)).map(e => ({ ...e, titre: texteDe(e.titre, 120), detail: texteDe(e.detail) })) });
+    if ('minutes' in o) o.minutes = nombreDe(o.minutes, 0, 1440, o.duree);
+    if ('bilan' in o && !estObjet(o.bilan)) delete o.bilan;
+  }
+  if (c === 'cartes') {
+    Object.assign(o, { q: texteDe(o.q), r: texteDe(o.r), matiere: texteDe(o.matiere), sujet: texteDe(o.sujet), due: dateValide(o.due) ? o.due : auj(), boite: Math.round(nombreDe(o.boite, 0, INTERVALLES.length - 1, 0)), vues: nombreDe(o.vues, 0, 1e6, 0), ratees: nombreDe(o.ratees, 0, 1e6, 0) });
+    if (!o.q) return null;
+    if (o.type === 'qcm') { o.choix = listeDe(o.choix, x => texteDe(x)).map(x => texteDe(x)); if (o.choix.length < 2 || !(o.bonne in o.choix)) return null; o.bonne = +o.bonne; }
+  }
+  if (c === 'series') Object.assign(o, { nom: texteDe(o.nom, 60) || 'Série', nombre: Math.round(nombreDe(o.nombre, 1, 100, 10)), matieres: listeDe(o.matieres, x => typeof x === 'string'), genres: listeDe(o.genres, x => x in GENRES), resultats: listeDe(o.resultats, r => estObjet(r) && r.total > 0 && r.ok >= 0) });
+  if (c === 'documents') Object.assign(o, { titre: texteDe(o.titre, 120) || 'Document', type: o.type in TYPES_DOC ? o.type : Object.keys(TYPES_DOC)[0], matiere: texteDe(o.matiere), taille: nombreDe(o.taille, 0, 1e9, 0), parts: Math.round(nombreDe(o.parts, 0, 1000, 0)) });
+  if (c === 'chats') o.tours = listeDe(o.tours, t => estObjet(t) && typeof t.content === 'string').map(t => 'actions' in t && !Array.isArray(t.actions) ? { ...t, actions: null } : t);
+  if (c === 'reglages' && id === 'dispos') {
+    if (!estObjet(o.jours)) return null;
+    o.jours = Object.fromEntries(Object.entries(o.jours).map(([j, l]) => [j, listeDe(l, p => Array.isArray(p) && heureValide(p[0]) && heureValide(p[1]))]));
+    const d = dispos(); Object.assign(o, { duree: nombreDe(o.duree, 15, 240, d.duree), pause: nombreDe(o.pause, 0, 120, d.pause), maxJour: nombreDe(o.maxJour, 15, 1440, d.maxJour) });
+  }
+  if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
   return o;
 }
 function analyserSauvegarde(raw) {
@@ -247,15 +272,16 @@ function analyserSauvegarde(raw) {
   if (!estObjet(o) || o.app !== 'etude' || !estObjet(o.donnees)) throw new Error('Format invalide');
   if (o.textes != null && !estObjet(o.textes)) throw new Error('Textes invalides');
   const donnees = {}, textes = {}, resume = [];
-  let total = 0, remplaces = 0;
+  let total = 0, remplaces = 0, ignores = 0;
   for (const c of COLLECTIONS) {
     const src = o.donnees[c];
     if (src != null && !estObjet(src)) throw new Error(`Collection invalide : ${c}`);
     donnees[c] = {};
     let n = 0, r = 0;
     for (const [id, v] of Object.entries(src || {})) {
-      if (!/^[\w-]+$/.test(id) || !estObjet(v)) continue;
-      donnees[c][id] = normaliserEntree(c, v);
+      const propre = /^[\w-]+$/.test(id) && estObjet(v) ? normaliserEntree(c, v, id) : null;
+      if (!propre) { ignores++; continue; }
+      donnees[c][id] = propre;
       n++; if (S[c].has(id)) r++;
     }
     if (n) { resume.push({ c, label: NOMS_COLLECTIONS[c] || c, total: n, remplaces: r }); total += n; remplaces += r; }
@@ -265,7 +291,7 @@ function analyserSauvegarde(raw) {
     if (/^[\w-]+$/.test(id) && typeof t === 'string') { textes[id] = t; textesNb++; }
   }
   if (!total && !textesNb) throw new Error('Sauvegarde vide');
-  return { date: typeof o.date === 'string' ? o.date : '', resume, total, remplaces, donnees, textes, textesNb };
+  return { date: typeof o.date === 'string' ? o.date : '', resume, total, remplaces, ignores, donnees, textes, textesNb };
 }
 
 /* ---------- Saisies ---------- */
@@ -356,7 +382,12 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     if ($('#dlg').open) return;
     if (ui.editionSeance) { ev.preventDefault(); A.annulerEdition(); return; }
-    if (ui.seance) { ev.preventDefault(); A.quitterSeance(); return; }
+    if (ui.seance) {
+      ev.preventDefault();
+      if (estChampTexte(ev.target)) return ev.target.blur();      // Échap sort d'abord du champ, sans rien perdre
+      if (quiz?.lieu === 'seance' && quiz.texte.trim() && !quiz.revele) return toast('Ta réponse est en cours. Touche « Quitter » pour sortir quand même.');
+      A.quitterSeance(); return;
+    }
     return;
   }
   if (ev.ctrlKey || ev.metaKey || ev.altKey || estChampTexte(ev.target) || $('#dlg').open) return;

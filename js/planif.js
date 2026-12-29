@@ -69,8 +69,11 @@ function replacerManquees() {
   return { actions, perdues };
 }
 
-/* Trouve un créneau confortable le lendemain pour reporter une séance sans culpabilité. */
+/* Trouve un créneau confortable le lendemain pour reporter une séance sans culpabilité.
+   Comme pour le reste du planning, une séance ne se place jamais le jour de son examen ni après. */
+function reportable(s) { const m = S.matieres.get(s.matiere); return !m?.examDate || passable(m, plus(auj(), 1)); }
 function creneauDemain(s) {
+  if (!reportable(s)) return null;
   const demain = plus(auj(), 1), autres = seances().filter(x => x.id !== s.id);
   const libre = creneaux(demain, demain, autres, { ...dispos(), duree: s.duree })[0];
   return libre ? { date: demain, debut: libre.debut } : { date: demain, debut: s.debut };

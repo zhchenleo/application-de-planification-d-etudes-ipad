@@ -137,7 +137,7 @@ const D = {
     titre: () => 'Restaurer une sauvegarde',
     corps: a => `<p>Fichier <strong>${esc(a.nom)}</strong>${a.date ? ` (export du ${esc(dateValide(a.date) ? fCourt(a.date) : a.date)})` : ''} : <b>${pluriel(a.total, 'élément', 'éléments')}</b> valides${a.textesNb ? ` et ${pluriel(a.textesNb, 'texte de cours', 'textes de cours')}` : ''}.</p>
       <ul class="resume-import">${a.resume.map(x => `<li><span>${esc(x.label)}</span><b>${x.total}${x.remplaces ? ` <small>(${x.remplaces} remplacé${x.remplaces > 1 ? 's' : ''})</small>` : ''}</b></li>`).join('')}</ul>
-      <p class="note">${a.remplaces ? `Attention : ${pluriel(a.remplaces, 'élément existant sera remplacé', 'éléments existants seront remplacés')}. Les autres données actuelles restent conservées.` : 'Aucun élément existant ne sera écrasé : les nouvelles données seront ajoutées.'}</p>`,
+      <p class="note">${a.remplaces ? `Attention : ${pluriel(a.remplaces, 'élément existant sera remplacé', 'éléments existants seront remplacés')}. Les autres données actuelles restent conservées.` : 'Aucun élément existant ne sera écrasé : les nouvelles données seront ajoutées.'}${a.ignores ? ` ${a.ignores > 1 ? `${a.ignores} éléments abîmés seront ignorés` : 'Un élément abîmé sera ignoré'}.` : ''}</p>`,
     valider: a => a.remplaces ? 'Remplacer et restaurer' : 'Restaurer',
     envoi(v, a) {
       if (!magasin.peutEcrire()) return false;
