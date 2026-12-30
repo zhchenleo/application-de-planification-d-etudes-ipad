@@ -10,6 +10,7 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 - [Chaque jour](#chaque-jour)
 - [Ton énergie et les journées difficiles](#ton-énergie-et-les-journées-difficiles)
 - [Pibble](#pibble)
+- [Parler au lieu d'écrire](#parler-au-lieu-décrire)
 - [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
 - [Les cartes](#les-cartes)
@@ -60,14 +61,29 @@ Sur l'écran **Aujourd'hui**, indique **Ton énergie aujourd'hui**. C'est facult
 
 ## Pibble
 
-Pibble est un chiot bouledogue français blanc. Il se présente sur l'accueil après l'ajout de ta première matière, et n'apparaît ensuite que si tu le gardes. Il a quatre rôles, que tu actives séparément :
+Pibble est un chiot bouledogue français blanc. Il se présente sur l'accueil après l'ajout de ta première matière, et n'apparaît ensuite que si tu le gardes. Touche-le pour ouvrir **son coin** : tu peux le caresser, lui lancer la balle et lui offrir à manger.
+
+**Les sousous.** Une minute d'étude rapporte un sousou. Une leçon terminée en ajoute 10, un parcours fini 10 et une erreur corrigée 5. Tu les dépenses dans son menu, des croquettes à la tarte à la citrouille. Quand il a bien mangé, il attend un peu avant d'avoir de nouveau faim. Il ne tombe jamais malade et ne t'en veut jamais : tu peux t'absenter sans rien perdre.
+
+Il a cinq rôles, que tu actives séparément :
 
 - **M'aider à commencer** : il propose un premier pas de cinq minutes. Après ce temps, tu choisis de t'arrêter ou de continuer.
-- **M'accompagner en séance** : il lit à côté du minuteur et dort pendant tes pauses.
+- **M'accompagner en séance** : il dort à côté du minuteur pendant que tu révises, et se réveille à tes pauses.
+- **Gagner des sousous** : ton temps d'étude lui paie ses repas.
 - **Fêter mes progrès** : il est là quand tu finis un quiz, une leçon, une séance ou ton parcours.
 - **Donner un visage à l'agent** : il apparaît dans la discussion et pendant que ton agent prépare quelque chose.
 
-Pour changer ses rôles ou le masquer partout, touche Pibble sur l'accueil, ou va dans **Agent → Personnaliser → Compagnon**.
+Pour changer ses rôles ou le masquer partout, ouvre son coin puis **Régler Pibble**, ou va dans **Agent → Personnaliser → Compagnon**.
+
+## Parler au lieu d'écrire
+
+Un bouton **micro** t'attend dans la discussion avec ton agent, les questions ouvertes des cartes et des leçons, les notes de séance et le bilan. Touche-le, parle, puis touche-le de nouveau pour arrêter. Ton texte s'écrit dans le champ : relis-le ou corrige-le avant de l'envoyer. Quand tu réponds à l'oral, ton agent corrige le fond et ignore les mots mal transcrits.
+
+La dictée dépend de l'endroit où tu ouvres l'application :
+
+- **Dans l'app Claude sur iPad**, le bouton ouvre le clavier : touche son micro, puis parle.
+- **Dans Safari, sur claude.ai**, l'application demande l'accès au micro la première fois. Si Safari le refuse, elle te propose le micro du clavier.
+- **Sur ordinateur**, dans Chrome, Edge ou l'app Claude, la dictée de Claude s'en charge.
 
 ## Les leçons
 
@@ -137,4 +153,4 @@ Tu peux aussi lui demander de modifier ton planning, par exemple : « Ajoute deu
 - **Les documents scannés et les photos** ne sont pas encore lus.
 - **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide, correction, reprise d'erreurs ou avis en ajoute une petite.
 - **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
-- **Le mode sombre** se règle en bas du menu de gauche.
+- **Le mode sombre** (« soir d'automne ») se règle en bas du menu de gauche. L'application s'ouvre claire tant que tu ne l'as pas choisi.

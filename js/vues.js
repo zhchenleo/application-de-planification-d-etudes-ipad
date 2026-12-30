@@ -12,6 +12,9 @@ const TRACES = {
   monte: '<path d="M7 17L17 7M9 7h8v8"/>', descend: '<path d="M7 7l10 10M17 9v8H9"/>',
   soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   nuage: '<path d="M7.500 18.500a4 4 0 0 1-.6-7.950 5.500 5.500 0 0 1 10.600-.9A4.450 4.450 0 0 1 17 18.500z"/>',
+  micro: '<rect x="9" y="3" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', coeur: '<path d="M12 19.500C5 15 3.500 11.500 4 8.800 4.700 5.200 9.500 4.500 12 8.300c2.500-3.800 7.300-3.100 8 .5.500 2.700-1 6.200-8 10.700z"/>',
+  balle: '<circle cx="12" cy="12" r="8.500"/><path d="M5.500 6.500c3.500 3 3.500 8 0 11M18.500 6.500c-3.500 3-3.500 8 0 11"/>',
+  sousou: '<circle cx="12" cy="12" r="9.500" fill="#f3bd58" stroke="#9a6420"/><g fill="#8a5212" stroke="none"><path d="M12 11.500c2.300 0 4.200 2 4.200 3.700 0 2-2.300 1.600-4.200 1.600s-4.200.4-4.200-1.600c0-1.700 1.900-3.700 4.200-3.700z"/><circle cx="7.300" cy="10.800" r="1.450"/><circle cx="10.300" cy="8.300" r="1.550"/><circle cx="13.700" cy="8.300" r="1.550"/><circle cx="16.700" cy="10.800" r="1.450"/></g>',
   lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${TRACES[n]}</svg>`;
@@ -88,14 +91,14 @@ const blocDepart = () => `<div class="depart">${etapesDepart().map(([ok, t, x, a
 
 function vueJour() {
   const ex = examens(), p = ex[0], ds = seances().filter(s => s.date === auj()), incomplet = etapesDepart().some(e => !e[0]);
-  if (!S.matieres.size && !S.seances.size) return `<header class="bande accueil"><h1>Prépare ta session d'examens</h1><p>Ton agent te propose un planning adapté à tes examens et à ton temps. Tu valides, puis tu étudies.</p>
+  if (!S.matieres.size && !S.seances.size) return `<header class="bande accueil">${guirlande('g-bande')}<h1>Prépare ta session d'examens</h1><p>Ton agent te propose un planning adapté à tes examens et à ton temps. Tu valides, puis tu étudies.</p>
     <div class="fantome" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="height:${i === 11 || i === 19 || i === 27 ? 100 : 18 + (i * 37 % 46)}%" class="${i === 11 || i === 19 || i === 27 ? 'x' : ''}"></i>`).join('')}</div></header>
     <section class="page">${blocDepart()}${magasin.mode === 'demo' ? '' : `<p class="exemple">Envie de voir avant de remplir ? ${bouton('demo', 'Explorer avec un exemple', { c: 'lien' })}</p>`}</section>`;
   const reste = p ? ecart(auj(), p.examDate) : null, sem = seances().filter(s => lundi(s.date) === lundi(auj())), pc = parcours();
   const prevu = sem.reduce((t, s) => t + s.duree, 0), fait = minutesFaites(s => lundi(s.date) === lundi(auj()));
   const ratees = seances().filter(s => etatDe(s) === 'manquee' && s.date >= plus(auj(), -14)), dues = cartesDues().length, suivante = seances().find(s => s.date > auj() && etatDe(s) === 'prevue');
   const aVenir = seances().some(s => s.date >= auj() && etatDe(s) === 'prevue');
-  return `<header class="bande"><div class="tete"><div><h1>${p ? `${esc(p.nom)}, ${dansJours(reste)}` : 'Aucun examen à venir'}</h1>
+  return `<header class="bande">${guirlande('g-bande')}<div class="tete"><div><h1>${p ? `${esc(p.nom)}, ${dansJours(reste)}` : 'Aucun examen à venir'}</h1>
       <p>${p ? `Examen le ${esc(fDate(p.examDate))}${p.examHeure ? ` à ${p.examHeure}` : ''}${p.lieu ? `, ${esc(p.lieu)}` : ''}` : 'Ajoute une date d’examen pour bâtir ton planning.'}</p></div>
       <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div>${bouton('semaineBilan', 'Voir ma semaine', { c: 'fantom', d: { l: lundi(auj()) } })}</dl></div>${ligneSession()}</header>
   <section class="page">${incomplet ? blocDepart() : ''}${blocJour()}${blocParcours()}
@@ -167,14 +170,14 @@ function vueAgent() {
         <div class="ch"><span>Ton</span>${choix('ton', a.ton, [['bienveillant', 'Bienveillant'], ['direct', 'Direct'], ['exigeant', 'Exigeant']])}</div>
         <div class="ch"><span>Réponses</span>${choix('longueur', a.longueur, [['court', 'Courtes'], ['detaille', 'Détaillées']])}</div>
         <label class="bascule"><input type="checkbox" name="chercher" ${a.chercher ? 'checked' : ''} data-c="reglerAgent"><span>Me faire chercher avant de donner la réponse</span></label>
-        <div class="ch compagnon"><span>Compagnon</span><div>${dessinPibble(reglagePibble().actif ? 'tete' : 'dort')}<p><strong>Pibble</strong>${texteReglagePibble()}</p>${bouton('ouvrir', 'Régler', { d: { n: 'pibble' }, label: 'Régler Pibble' })}</div></div>
+        <div class="ch compagnon"><span>Compagnon</span><div>${dessinPibble(reglagePibble().actif ? 'tete' : 'dort')}<p><strong>Pibble</strong>${texteReglagePibble()}</p>${reglagePibble().actif ? bouton('ouvrir', 'Voir', { d: { n: 'niche' }, label: 'Voir le coin de Pibble' }) : ''}${bouton('ouvrir', 'Régler', { d: { n: 'pibble' }, label: 'Régler Pibble' })}</div></div>
         <div class="ch"><div class="ligne-save"><span>Modèle</span><strong>${MODELE.nom}</strong></div><p class="note" data-modele aria-live="polite">${esc(texteModele())}</p></div>
         <div class="ch sauvegarde"><div class="ligne-save"><span>Sauvegarde</span>${etatSaveHtml()}</div><p>${{ db: "Tes données sont enregistrées dans ton espace Claude et te suivent d'un appareil à l'autre.", local: 'Tes données restent sur cet appareil.', demo: "Exemple : rien n'est enregistré." }[magasin.mode] || ''}</p><div class="outils">${bouton('sauvegarder', 'Télécharger une copie')}<label class="b fichier-btn"><input type="file" accept=".json,application/json" class="sr-only" data-c="restaurer"><span>Restaurer une copie</span></label></div></div></form>`
       : `<div class="form"><div class="outils">${bouton('ouvrir', 'Importer des cours', { c: 'plein', i: 'importer', d: { n: 'import' } })}${docs.length ? bouton('detecter', 'Trouver mes examens') : ''}</div>
         ${docs.length ? `<p class="note">Ton agent lit les cours activés et n'utilise que les passages utiles à ta question.</p><ul class="docs">${docs.map(d => `<li><label class="bascule"><input type="checkbox" ${d.actif !== false ? 'checked' : ''} data-c="activerDoc" data-id="${d.id}" aria-label="Utiliser ${esc(d.titre)}"><span></span></label><button type="button" data-a="ouvrir" data-n="doc" data-id="${d.id}"><strong>${esc(d.titre)}</strong><small>${TYPES_DOC[d.type]}${d.matiere ? ', ' + esc(nomMatiere(d.matiere)) : ''}, ${pluriel(Math.max(1, Math.round(d.taille / 1800)), 'page', 'pages')} de texte</small></button></li>`).join('')}</ul>` : `<div class="vide"><p>Ajoute tes notes, plans de cours et anciens examens. Ton agent s'appuiera dessus pour planifier, expliquer et t'interroger.</p></div>`}</div>`}
     </div></section>`;
 }
-const coquilleFil = cle => `<div class="fil" data-fil="${cle}"><div class="messages" aria-live="polite"></div><form class="compo" data-f="${cle}"><textarea id="compo-${cle}" rows="1" placeholder="Écris à ${esc(agent().nom)}" aria-label="Message">${esc(ui.brouillons[cle] || '')}</textarea><button type="submit" class="b plein rond" aria-label="Envoyer">${ico('envoi')}</button></form></div>`;
+const coquilleFil = cle => `<div class="fil" data-fil="${cle}"><div class="messages" aria-live="polite"></div><form class="compo" data-f="${cle}"><textarea id="compo-${cle}" rows="1" placeholder="Écris à ${esc(agent().nom)}" aria-label="Message">${esc(ui.brouillons[cle] || '')}</textarea>${boutonMicro('compo-' + cle)}<button type="submit" class="b plein rond" aria-label="Envoyer">${ico('envoi')}</button></form></div>`;
 
 function peindreFil(cle, suivre) {
   const boite = $(`[data-fil="${CSS.escape(cle)}"] .messages`); if (!boite) return;

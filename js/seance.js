@@ -35,9 +35,9 @@ function sonner() {
 /* Fin de phase : la pause démarre seule, mais le travail attend un geste, pour ne compter que du temps réel. */
 function finPhase() {
   const fin = mn.depuis + longueur() - mn.acc;
-  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); toast(`${mn.travail} minutes de travail terminées. Fais une pause.`, '', null, pibble('seance', 'dort')); }
+  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); const p = pibbleFait('seance'); toast(`${mn.travail} minutes de travail terminées.${prime(mn.travail)} ${p ? 'Pibble se réveille pour ta pause.' : 'Fais une pause.'}`, p ? 'Le voir' : '', () => ouvrir('niche'), pibble('seance', 'assis')); if (ui.seance) pluieFeuilles(); }
   else { Object.assign(mn, { phase: 'travail', acc: 0, marche: false }); toast('Pause terminée. On reprend quand tu veux.', '', null, pibble('seance', 'assis')); }
-  garderMn(); sonner();
+  garderMn(); sonner(); peindreNiche();
 }
 setInterval(() => {
   if (!mn) return;
@@ -65,10 +65,10 @@ function peindreMinuteur() {
   const chiffres = [...txt].map(c => `<b class="${c === ':' ? 'dp' : ''}">${c}</b>`).join(''), av = mn.travail ? borne(ecoule() / longueur() * 100, 0, 100) : 0;
   if (memes) { $('.chiffres', z).innerHTML = chiffres; const u = $('.avance u', z); if (u) u.style.width = av + '%'; return; }
   z.dataset.phase = mn.phase;
-  z.innerHTML = `${pibble('seance', mn.phase === 'pause' ? 'dort' : mn.marche ? 'lit' : 'assis')}<div class="chiffres ${txt.length > 5 ? 'long' : ''}" role="timer" aria-label="Temps">${chiffres}</div>
+  z.innerHTML = `${pibbleSeance()}<div class="chiffres ${txt.length > 5 ? 'long' : ''}" role="timer" aria-label="Temps">${chiffres}</div>
     ${mn.travail ? `<i class="avance"><u style="width:${av}%"></u></i>` : ''}
-    <p class="phase">${mn.phase === 'pause' ? 'Pause' : mn.marche ? 'Concentration' : ecoule() ? 'En attente' : 'Prêt'} · ${fDuree(msTravail() / 60000)} de travail</p>
-    <div class="cmd"><button type="button" class="b creme grand" data-a="minuterie" aria-keyshortcuts="Space" title="Démarrer ou mettre en pause (Espace)">${ico(mn.marche ? 'pause' : 'lire')}<span>${mn.marche ? 'Mettre en pause' : mn.phase === 'pause' ? 'Lancer la pause' : ecoule() || mn.fait ? 'Reprendre' : 'Démarrer'}</span></button>${mn.phase === 'pause' ? '<button type="button" class="b fantom" data-a="passerPause"><span>Passer la pause</span></button>' : ''}<button type="button" class="b fantom rond" data-a="muet" aria-label="${memoire.lire('muet') ? 'Activer le son' : 'Couper le son'}">${ico(memoire.lire('muet') ? 'muet' : 'son')}</button></div>
+    <p class="phase">${mn.phase === 'pause' ? 'Pause' : mn.marche ? 'Concentration' : ecoule() ? 'En attente' : 'Prêt'} · ${fDuree(msTravail() / 60000)} de travail${pibbleFait('sousous') && msTravail() >= 60000 ? ` · ${ico('sousou')}+${direSousous(Math.floor(msTravail() / 60000))}` : ''}</p>
+    <div class="cmd"><button type="button" class="b plein grand" data-a="minuterie" aria-keyshortcuts="Space" title="Démarrer ou mettre en pause (Espace)">${ico(mn.marche ? 'pause' : 'lire')}<span>${mn.marche ? 'Mettre en pause' : mn.phase === 'pause' ? 'Lancer la pause' : ecoule() || mn.fait ? 'Reprendre' : 'Démarrer'}</span></button>${mn.phase === 'pause' ? '<button type="button" class="b fantom" data-a="passerPause"><span>Passer la pause</span></button>' : ''}<button type="button" class="b fantom rond" data-a="muet" aria-label="${memoire.lire('muet') ? 'Activer le son' : 'Couper le son'}">${ico(memoire.lire('muet') ? 'muet' : 'son')}</button></div>
     <div class="seg sombre" role="group" aria-label="Rythme">${Object.keys(CYCLES).map(c => `<button type="button" data-a="cycle" data-v="${c}" aria-pressed="${mn.cycle === c}">${c === 'libre' ? 'Libre' : c.replace('/', ' / ')}</button>`).join('')}</div>`;
   typo(z);
 }
@@ -80,9 +80,9 @@ function rendreSeance() {
   if (!s) { ui.seance = null; z.hidden = true; z.innerHTML = ''; peindreMinuteur(); return; }
   z.hidden = false; dernierAffichage = '';
   const m = S.matieres.get(s.matiere);
-  z.innerHTML = `<div class="focus"><div class="barre">${bouton('quitterSeance', 'Quitter', { c: 'fantom', i: 'gauche', k: 'Escape', title: 'Quitter la séance (Échap)' })}<span></span>${bouton('zen', '', { c: 'fantom rond', i: 'panneau', id: 'btn-zen', label: 'Afficher ou masquer le panneau', pressed: !!ui.zen })}${bouton('ouvrir', 'Terminer', { c: 'fantom', i: 'coche', d: { n: 'bilan', id: s.id } })}</div>
+  z.innerHTML = `<div class="focus">${guirlande('g-seance', 5)}<div class="barre">${bouton('quitterSeance', 'Quitter', { c: 'fantom', i: 'gauche', k: 'Escape', title: 'Quitter la séance (Échap)' })}<span></span>${bouton('zen', '', { c: 'fantom rond', i: 'panneau', id: 'btn-zen', label: 'Afficher ou masquer le panneau', pressed: !!ui.zen })}${bouton('ouvrir', 'Terminer', { c: 'fantom', i: 'coche', d: { n: 'bilan', id: s.id } })}</div>
       <div class="coeur"><p class="mat">${pastille(m)}${esc(nomMatiere(s.matiere))}${s.sujet ? `, ${esc(s.sujet)}` : ''}</p><h1>${esc(s.objectif || 'Séance libre')}</h1><div id="minuteur"></div>
-        <div class="notes-zen"><div class="notes-zen-tete"><label for="notes-zen">Points flous (notes rapides)</label>${etatSaveHtml()}</div><textarea id="notes-zen" data-i="notes" rows="3" placeholder="Note vite un point flou ou une question sans quitter ton chrono…">${esc(s.notes || '')}</textarea></div></div></div>
+        <div class="notes-zen"><div class="notes-zen-tete"><label for="notes-zen">Points flous (notes rapides)</label>${etatSaveHtml()}${boutonMicro('notes-zen')}</div><textarea id="notes-zen" data-i="notes" rows="3" placeholder="Note vite un point flou ou une question sans quitter ton chrono…">${esc(s.notes || '')}</textarea></div></div></div>
     <div class="travail"><div class="onglets" role="tablist">${[['etapes', 'Étapes'], ['lecon', 'Leçon'], ['tester', 'Se tester'], ['notes', 'Notes'], ['agent', agent().nom]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${ui.panneau === k}" data-a="panneau" data-p="${k}">${esc(t)}</button>`).join('')}</div><div id="panneau" role="tabpanel"></div></div>`;
   z.classList.toggle('zen', !!ui.zen);
   typo(z); peindreMinuteur(); peindrePanneau();
@@ -108,7 +108,7 @@ function peindrePanneau() {
         <div class="creer-seance"><h3>Créer 5 cartes sur ce sujet</h3><div class="seg" role="group" aria-label="Genre de cartes">${Object.entries(GENRES).map(([g, x]) => `<button type="button" data-a="genreSeance" data-g="${g}" aria-pressed="${ui.genreSeance === g}">${x.nom}</button>`).join('')}</div>${bouton('quizAgent', "Demander à l'agent", { c: d.length ? '' : 'plein' })}</div>`;
     peindreQuiz();
   }
-  if (ui.panneau === 'notes') z.innerHTML = `<textarea id="notes-seance" data-i="notes" placeholder="Résume avec tes mots, note ce qui bloque." aria-label="Notes de séance">${esc(s.notes || '')}</textarea><div class="pied-notes">${etatSaveHtml()}</div>`;
+  if (ui.panneau === 'notes') z.innerHTML = `<textarea id="notes-seance" data-i="notes" placeholder="Résume avec tes mots, note ce qui bloque." aria-label="Notes de séance">${esc(s.notes || '')}</textarea><div class="pied-notes">${boutonMicro('notes-seance', 'Dicter mes notes')}${etatSaveHtml()}</div>`;
   if (ui.panneau === 'agent') { z.innerHTML = coquilleFil('s-' + s.id); peindreFil('s-' + s.id); }
   typo(z);
 }

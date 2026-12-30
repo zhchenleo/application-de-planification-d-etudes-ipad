@@ -1,6 +1,6 @@
 'use strict';
 /* Pibble : le chiot bouledogue français blanc qui accompagne l'étudiant.
-   Dessiné ici en SVG. Chacun de ses quatre rôles se coupe séparément, et il peut disparaître partout. */
+   Dessiné ici en SVG. Chacun de ses rôles se coupe séparément, et il peut disparaître partout. */
 
 /* ---------- Dessin ---------- */
 const YEUX = {
@@ -44,7 +44,8 @@ setInterval(() => { if (!document.hidden) $$('.pibble').forEach(e => { e.classLi
 /* ---------- Réglages ---------- */
 const ROLES = {
   commencer: ["M'aider à commencer", "Sur l'écran Aujourd'hui, il propose un premier pas facile."],
-  seance: ["M'accompagner en séance", 'Il lit à côté de ton minuteur et dort pendant tes pauses.'],
+  seance: ["M'accompagner en séance", 'Il dort pendant que tu révises et se réveille à tes pauses.'],
+  sousous: ['Gagner des sousous', 'Chaque minute d’étude lui rapporte de quoi s’acheter à manger.'],
   feter: ['Fêter mes progrès', 'Il est là quand tu finis un quiz, une leçon, une séance ou ton parcours.'],
   visage: ["Donner un visage à l'agent", 'Il apparaît dans la discussion et pendant que ton agent prépare quelque chose.']
 };
@@ -52,13 +53,15 @@ const ROLES = {
 const reglagePibble = () => { const r = S.reglages.get('pibble'); return { choisi: !!r, actif: !!r?.actif, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, r?.roles?.[k] !== false])) }; };
 const pibbleFait = role => { const r = reglagePibble(); return r.actif && r.roles[role]; };
 const pibble = (role, pose, c) => pibbleFait(role) ? dessinPibble(pose, c) : '';
-const texteReglagePibble = () => { const r = reglagePibble(), n = Object.values(r.roles).filter(Boolean).length; return !r.actif ? 'Masqué' : n === 4 ? 'Actif, avec tous ses rôles' : n ? `Actif, avec ${pluriel(n, 'rôle', 'rôles')} sur 4` : 'Actif, sans aucun rôle'; };
+const texteReglagePibble = () => { const r = reglagePibble(), n = Object.values(r.roles).filter(Boolean).length; return !r.actif ? 'Masqué' : n === Object.keys(ROLES).length ? 'Actif, avec tous ses rôles' : n ? `Actif, avec ${pluriel(n, 'rôle', 'rôles')} sur ${Object.keys(ROLES).length}` : 'Actif, sans aucun rôle'; };
 function reglerPibble(actif, roles = reglagePibble().roles) {
   const avant = S.reglages.get('pibble'); if (!magasin.ecrire('reglages', 'pibble', { actif, roles })) return false;
   if (ui.seance) { dernierAffichage = ''; peindreMinuteur(); }
   if (!actif && avant?.actif !== false) toast('Pibble est masqué partout. Tu le retrouves dans Agent, onglet Personnaliser.');
   return true;
 }
+/* À côté du minuteur : il dort pendant le travail et joue pendant la pause. On peut toujours le toucher. */
+const pibbleSeance = () => { const dort = mn.marche && mn.phase === 'travail', pose = dort ? 'dort' : mn.phase === 'pause' ? 'joue' : 'assis'; return pibbleFait('seance') ? `<button type="button" class="p-btn" data-a="ouvrir" data-n="niche" aria-label="${dort ? 'Pibble dort. Voir son coin' : 'Voir le coin de Pibble'}">${dessinPibble(pose)}</button>` : ''; };
 /* Pendant une attente : Pibble lit, ou trois points s'il est masqué. */
 const visuelAttente = () => pibble('visage', 'lit') || '<div class="charge"><i></i><i></i><i></i></div>';
 

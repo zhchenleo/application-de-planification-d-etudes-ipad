@@ -26,13 +26,12 @@ function restaurerUI() {
   if (typeof m.matiereRapide === 'string') ui.matiereRapide = m.matiereRapide;
   if (+m.dureeRapide >= 15 && +m.dureeRapide <= 240) ui.dureeRapide = +m.dureeRapide;
 }
-const mqSombre = matchMedia('(prefers-color-scheme: dark)');
 const themeEffectif = () => document.documentElement.dataset.theme === 'dark' ? 'sombre' : 'clair';
 function appliquerTheme(pref, sauver = true) {
   if (sauver) memoire.ecrire('theme', pref);
-  const sombre = pref === 'sombre' || (pref !== 'clair' && mqSombre.matches);
+  const sombre = pref === 'sombre';      // l'application s'ouvre claire, sauf choix contraire
   document.documentElement.dataset.theme = sombre ? 'dark' : 'light';
-  const meta = $('#meta-theme'); if (meta) meta.content = sombre ? '#111214' : '#2b2c2e';
+  const meta = $('#meta-theme'); if (meta) meta.content = sombre ? '#2e1d23' : '#f8ddd2';
   const b = $('#btn-theme');
   if (b) {
     b.innerHTML = `${ico(sombre ? 'soleil' : 'lune')}<span>${sombre ? 'Clair' : 'Sombre'}</span>`;
@@ -40,7 +39,6 @@ function appliquerTheme(pref, sauver = true) {
     b.setAttribute('aria-label', lbl); b.title = lbl;
   }
 }
-mqSombre.addEventListener?.('change', () => { if (memoire.lire('theme') == null) appliquerTheme(null, false); });
 
 const majBadgesSauvegarde = () => {
   const txt = texteSauvegarde(), cl = `etat-save ${magasin.sauvegarde?.etat || 'pret'}`;
@@ -70,7 +68,7 @@ function rendre(force) {
   if (volets.length) $$('details', z).forEach(d => { if (volets.includes(nomVolet(d))) d.open = true; });
 }
 function bandeau() {
-  if (magasin.mode === 'demo') return `<div><span>Exemple avec des données fictives : rien n'est enregistré.</span>${bouton('quitterDemo', "Quitter l'exemple", { c: 'creme' })}</div>`;
+  if (magasin.mode === 'demo') return `<div><span>Exemple avec des données fictives : rien n'est enregistré.</span>${bouton('quitterDemo', "Quitter l'exemple", { c: 'plein' })}</div>`;
   if (magasin.mode === 'local' && window.claude?.use) return "<div><span>Ton espace en ligne n'est pas joignable : ce que tu fais ici reste sur cet appareil.</span></div>";
   if (magasin.mode === 'db' && magasin.erreur) return "<div><span>Connexion perdue. Recharge l'application avant de continuer.</span></div>";
   if (magasin.mode === 'db' && !magasin.pret() && magasin.lent) return '<div><span>Synchronisation en attente : ces données peuvent être anciennes.</span></div>';
@@ -79,6 +77,7 @@ function bandeau() {
 let prevu = false;
 magasin.surChange = quoi => {
   if (quoi === 'matieres' || quoi === 'etat') suivreMaitrise();
+  suivreSousous();
   if (quoi === 'chats') { $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); if (ui.vue !== 'agent') return; const t = $('.col-chat .titre'); if (t && !!$('[data-a=viderFil]', t) !== !!tours('principal').length) { const b = $('[data-a=viderFil]', t); b ? b.remove() : t.insertAdjacentHTML('beforeend', bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } })); } return; }
   /* Une leçon ouverte se met à jour elle-même : la redessiner ferait perdre l'endroit où l'on lit. */
   if (quoi !== 'etat' && ui.vue === 'lecons' && lc?.lieu === 'lecons' && leconOuverte()) return;
@@ -205,7 +204,7 @@ const A = {
   reprendreErreurs: d => reprendreErreurs({ matiere: d.m || '', lieu: d.lieu }), reprendreErreur: d => reprendreErreurs({ ids: [d.id] }), classerErreurs,
   basculerErreur(d) {
     const e = S.erreurs.get(d.id); if (!e) return; const fini = e.etat === 'corrigee';
-    if (magasin.modifier('erreurs', e.id, fini ? { etat: 'active', corrigee: '', reussites: 0, due: auj(), maj: Date.now() } : { etat: 'corrigee', corrigee: auj(), variantes: [], maj: Date.now() })) { fermer(); toast(fini ? 'De retour dans ton carnet.' : 'Erreur corrigée.', 'Annuler', () => magasin.ecrire('erreurs', e.id, e), fini ? '' : pibble('feter', 'fete')); }
+    if (magasin.modifier('erreurs', e.id, fini ? { etat: 'active', corrigee: '', reussites: 0, due: auj(), maj: Date.now() } : { etat: 'corrigee', corrigee: auj(), variantes: [], maj: Date.now() })) { fermer(); toast(fini ? 'De retour dans ton carnet.' : `Erreur corrigée.${prime(PRIMES.erreur)}`, 'Annuler', () => magasin.ecrire('erreurs', e.id, e), fini ? '' : pibble('feter', 'fete')); }
   },
   importerRatees() {
     const l = cartesRatees(), ids = l.map(c => 'c-' + c.id); if (!l.every(c => capterCarte(c, 'revoir', '', ''))) return;
@@ -215,7 +214,8 @@ const A = {
   semaineBilan(d) { ui.semaineBilan = d.l; if (magasin.mode !== 'demo' && d.l === semaineRappel()) memoire.ecrire('bilan-vu', d.l); aller('bilan'); },
   demanderAvis: d => demanderAvis(d.l), annulerAvis() { avis?.ctl?.abort(); if (avis) Object.assign(avis, { ctl: null, flux: '' }); peindreAvis(); },
   /* Pibble et énergie du jour */
-  garderPibble() { if (reglerPibble(true)) toast('Pibble est avec toi. Touche-le pour le régler.', '', null, dessinPibble('fete')); }, masquerPibble: () => reglerPibble(false),
+  caresser: () => caresser(), jouerPibble: () => jouerPibble(), nourrir: d => nourrir(d.k), parler: d => parler(d.champ),
+  garderPibble() { if (reglerPibble(true)) toast('Pibble est avec toi. Touche-le pour aller le voir.', '', null, dessinPibble('fete')); }, masquerPibble: () => reglerPibble(false),
   reglerEnergie: d => reglerEnergie(d.v), cinqMinutes,
   /* parcours du jour */
   parcours: () => { quiz = null; lancerEtape(prochaineEtape()); },
@@ -326,6 +326,10 @@ function normaliserEntree(c, v, id) {
   }
   if (c === 'reglages' && id === 'bilans') o.semaines = Object.fromEntries(Object.entries(estObjet(o.semaines) ? o.semaines : {}).filter(([j, a]) => dateValide(j) && estObjet(a) && texteDe(a.texte)).map(([j, a]) => [j, { texte: texteDe(a.texte), date: dateValide(a.date) ? a.date : '' }]));
   if (c === 'reglages' && id === 'pibble') Object.assign(o, { actif: o.actif === true, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, o.roles?.[k] !== false])) });
+  if (c === 'reglages' && id === 'niche') {
+    const nombres = (x, garder, max) => Object.fromEntries(Object.entries(estObjet(x) ? x : {}).filter(([k, n]) => garder(k) && n > 0 && n <= max).map(([k, n]) => [k, +n]));
+    Object.assign(o, { gains: nombres(o.gains, k => /^[stlep]-.{1,90}$/.test(k), 1e4), depense: nombreDe(o.depense, 0, 1e7, 0), mange: nombres(o.mange, k => Object.hasOwn(ALIMENTS, k), 1e6), ventre: { v: nombreDe(o.ventre?.v, 0, 100, 0), t: nombreDe(o.ventre?.t, 0, Date.now(), 0) } });
+  }
   if (c === 'reglages' && id === 'jour') { if (!dateValide(o.date)) return null; Object.assign(o, { energie: Object.hasOwn(ENERGIES, o.energie) ? o.energie : '', difficile: ['petite', 'repos'].includes(o.difficile) ? o.difficile : '', difficiles: listeDe(o.difficiles, dateValide) }); }
   if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
   return o;
@@ -533,6 +537,7 @@ function chargerDemo() {
   const M = [['bio', 'Biologie cellulaire', 9, '09:00', 'Salle B-204', 4, 24, ['Membrane et transport', 'Respiration cellulaire', 'Cycle cellulaire', 'Expression des gènes'], [4, 2, 3, 1]], ['stat', 'Statistiques', 14, '13:30', 'Gymnase', 5, 30, ['Probabilités conditionnelles', 'Lois usuelles', "Intervalles de confiance", "Tests d'hypothèse"], [3, 3, 1, 0]], ['hist', 'Histoire contemporaine', 17, '09:00', 'Amphi 3', 2, 14, ['Guerre froide', 'Décolonisation', 'Construction européenne'], [4, 3, 2]], ['chi', 'Chimie organique', 23, '14:00', 'Salle A-110', 4, 28, ['Nomenclature', 'Stéréochimie', 'Substitutions et éliminations', 'Spectroscopie'], [5, 2, 1, 0]]];
   M.forEach(([id, nom, j, h, lieu, diff, o, su, ma], i) => S.matieres.set(id, { id, nom, examDate: plus(auj(), j), examHeure: h, lieu, difficulte: diff, objectifH: o, teinte: i, maitrise: 0, sujets: su.map((n, k) => ({ nom: n, maitrise: ma[k] })) }));
   S.reglages.set('pibble', { id: 'pibble', actif: true, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, true])) });
+  S.reglages.set('niche', { id: 'niche', gains: {}, depense: 380, mange: { croquettes: 9, pomme: 6, crepes: 5, tarte: 1 }, ventre: { v: 40, t: Date.now() } });
   S.reglages.set('dispos', { id: 'dispos', ...DISPOS_DEFAUT, jours: { ...DISPOS_DEFAUT.jours, 5: [['16:00', '19:00']] } });
   S.reglages.set('agent', { id: 'agent', ...AGENT_DEFAUT, nom: 'Mentor', consignes: "Tu es mon tuteur. Fais-moi d'abord rappeler ce que je sais, puis corrige. Termine chaque explication par une question d'examen possible." });
   const passees = [[-6, 'bio', 75], [-5, 'stat', 60], [-5, 'chi', 45], [-4, 'bio', 50], [-3, 'hist', 60], [-2, 'stat', 95], [-2, 'chi', 60], [-1, 'bio', 60]];
@@ -586,17 +591,18 @@ function demarrer(etat) {
     if (repris || !magasin.pret()) return; repris = true;
     if (mn && !S.seances.has(mn.seanceId)) { mn = null; garderMn(); }
     if (etat?.quiz) { quiz = etat.quiz; rendre(true); }
+    reprendreVoix();
     if (ui.vue === 'lecons' && lue && S.lecons.has(lue.id)) ouvrirLecon(lue.id, 'lecons', lue.retour in VUES ? lue.retour : 'lecons');
     if (etat?.ui?.seance && S.seances.has(etat.ui.seance)) { rendreSeance(); }
     if (etat?.dlg && D[etat.dlg.nom] && etat.dlg.nom !== 'import') { ouvrir(etat.dlg.nom, etat.dlg.args); remplirForm(etat.valeurs); }
   };
-  magasin.ouvrir();
+  magasin.ouvrir(); if (ui.vue === 'jour') setTimeout(pluieFeuilles, 900);
   window.claude?.use?.('sample').then(f => { ia.fn = f; }).catch(() => { ia.fn = null; });
 }
 addEventListener('hashchange', () => { const v = vueDuHash(); if (v && v !== ui.vue) aller(v); });
 let largeur = innerWidth; addEventListener('resize', () => { if (innerWidth !== largeur) { largeur = innerWidth; rendre(); } });
 setInterval(() => { if (!document.hidden && ['jour', 'planning'].includes(ui.vue) && !dlg && !ui.seance) rendre(); }, 60000);
-addEventListener('pagehide', () => { sauverNotes.flush(); sauverAgent.flush(); verserActivite.flush(); });
+addEventListener('pagehide', () => { sauverNotes.flush(); sauverAgent.flush(); verserActivite.flush(); suivreSousous.flush(); });
 const { hot } = window.claude || {};
 hot?.snapshot?.(() => ({ quiz: quiz && { ...quiz, attente: false }, ui: { ...ui, attente: null }, demo: magasin.mode === 'demo', dlg: dlg?.nom === 'attente' ? null : dlg, valeurs: dlg ? lireForm() : null }));
 hot?.ready ? hot.ready(demarrer) : demarrer(hot?.data);

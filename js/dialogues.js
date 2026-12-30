@@ -61,7 +61,7 @@ const D = {
     corps: () => { const ex = examens(), v = aVenirPrevues().length, s = slotsPlan(), r = v ? slotsPlan(true) : s; return ex.length ? `<p>${pluriel(ex.length, 'examen', 'examens')} jusqu'au ${esc(fDate(ex.at(-1).examDate))}. ${s.length ? `Il te reste <b>${pluriel(s.length, 'créneau libre', 'créneaux libres')}</b> de ${fDuree(dispos().duree)}.` : v ? 'Tous tes créneaux sont déjà planifiés.' : "Aucune plage libre avant tes examens : ajoute-en dans tes disponibilités."}</p>
       ${v ? `<label class="bascule"><input type="checkbox" name="refaire" ${s.length ? '' : 'checked'}><span>Repartir de zéro : remplacer ${v > 1 ? `les ${v} séances` : 'la séance'} à venir (${pluriel(r.length, 'créneau', 'créneaux')})</span></label>` : ''}
       ${Math.max(s.length, r.length) === MAX_SLOTS ? `<p class="note">La proposition couvrira les ${MAX_SLOTS} premiers créneaux. Relance-la ensuite pour compléter.</p>` : ''}
-      ${ch('Une consigne pour ton agent ?', '<textarea id="p-note" name="note" rows="3" placeholder="Commence par la chimie, garde le dimanche léger"></textarea>', 'Facultatif.')}<p class="note">Rien ne change avant que tu valides.</p>`
+      ${ch('Une consigne pour ton agent ?', '<textarea id="p-note" name="note" rows="3" placeholder="Commence par la chimie, garde le dimanche léger"></textarea>' + boutonMicro('p-note', 'Dicter'), 'Facultatif.')}<p class="note">Rien ne change avant que tu valides.</p>`
       : `<p>Ajoute au moins une matière avec une date d'examen à venir. Le planning se construit à rebours à partir de cette date.</p>`; },
     valider: () => !examens().length ? 'Ajouter une matière' : slotsPlan(true).length ? "Demander à l'agent" : 'Régler mes disponibilités',
     plus: () => slotsPlan(true).length ? bouton('planLocal', "Répartir sans l'agent") : '',
@@ -155,7 +155,7 @@ const D = {
     titre: () => 'Bilan de la séance',
     corps: a => { const s = S.seances.get(a.id), min = mn?.seanceId === a.id ? Math.round(msTravail() / 60000) : s.minutes || 0; return `
       <fieldset class="ch"><legend>${s.sujet ? `Où en es-tu avec « ${esc(s.sujet)} » ?` : `Où en es-tu en ${esc(nomMatiere(s.matiere))} ?`}</legend><div class="seg cinq">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="maitrise" value="${n}" required ${s.bilan?.maitrise === n ? 'checked' : ''}><span>${MAITRISE[n]}</span></label>`).join('')}</div></fieldset>
-      ${ch("Qu'est-ce qui bloque encore ?", `<textarea id="b-diff" name="difficultes" rows="3" maxlength="1500">${esc(s.bilan?.difficultes || '')}</textarea>`, 'Ton agent en tiendra compte.')}
+      ${ch("Qu'est-ce qui bloque encore ?", `<textarea id="b-diff" name="difficultes" rows="3" maxlength="1500">${esc(s.bilan?.difficultes || '')}</textarea>${boutonMicro('b-diff', 'Dicter')}`, 'Ton agent en tiendra compte.')}
       ${ch('Minutes de travail', `<input id="b-min" name="minutes" type="number" inputmode="numeric" min="0" max="600" required value="${min || s.duree}">`)}
       <label class="bascule"><input type="checkbox" name="ajuster"><span>Demander à l'agent d'ajuster la suite</span></label>`; },
     valider: () => 'Enregistrer',
@@ -166,7 +166,7 @@ const D = {
       if (mn?.seanceId === a.id) { mn = null; garderMn(); verrou?.release?.().catch(() => {}); }
       ui.seance = null; quiz = null; rendreSeance(); aller(v.ajuster ? 'agent' : 'jour');
       if (v.ajuster) { ui.agentOnglet = 'discussion'; rendre(); envoyer('principal', `Je viens de terminer une séance de ${nomMatiere(s.matiere)}${s.sujet ? ` sur « ${s.sujet} »` : ''} (${v.minutes} min). Maîtrise : ${MAITRISE[note].toLowerCase()}. ${v.difficultes.trim() ? `Ce qui bloque : ${v.difficultes.trim()}. ` : ''}Ajuste la suite de mon planning si c'est utile.`); }
-      else toast(`Séance enregistrée : ${fDuree(+v.minutes)} de travail.`, '', null, pibble('feter', 'fete'));
+      else { toast(`Séance enregistrée : ${fDuree(+v.minutes)} de travail.${prime(Math.round(+v.minutes))}`, '', null, pibble('feter', 'fete')); pluieFeuilles(); }
       return true;
     }
   }

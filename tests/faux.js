@@ -58,6 +58,6 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     throw { code: 'invalid_json' };
   };
   sample.limits = async () => ({});
-  const caps = { db, user: { id: async () => 'u1' }, sample, downloads: { save: async x => { window.__telecharges.push(x); return { status: 'saved' }; } } };
+  const caps = { db, user: { id: async () => 'u1' }, sample, downloads: { save: async x => { window.__telecharges.push(x); return { status: 'saved' }; } }, dictation: window.__dictee };
   window.claude = { use: async n => { await pause(20); return caps[n] || null; } };
 })();
