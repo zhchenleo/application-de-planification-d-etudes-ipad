@@ -18,10 +18,24 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     if (window.__mode === 'limite') throw { code: 'rate_limited', message: 'x' };
     if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
     const d = new Date(); d.setDate(d.getDate() + 1); const j = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (window.__mode === 'limiteLecon' && texteDe(i).includes('leçon guidée')) throw { code: 'rate_limited', message: 'x' };
+    if (texteDe(i).includes('leçon guidée')) return window.__lecon(texteDe(i), o);
+    if (/NOTION : nom de la notion/.test(texteDe(i))) return { text: 'NOTION : Gradient\n\nUne différence de **quantité** <img src=x onerror="window.__xss=1">', truncated: false, modelApplied: o.model };
+    if (/mots courants|nouvel exemple/.test(texteDe(i))) { o.onText?.({ text: 'Imagine une', delta: '' }); await pause(30); return { text: 'Imagine une **porte** <img src=x onerror="window.__xss=1">.', truncated: false, modelApplied: o.model }; }
     const mat = texteDe(i).match(/^(\w+) \| Biologie/m)?.[1];
     const t = `Je te propose **deux séances** <img src=x onerror="window.__xss=1">.\n\n- Membrane\n- Krebs\n\n\`\`\`proposition\n{"actions":[{"op":"ajouter","date":"${j}","debut":"07:00","duree":45,"matiere":"${mat}","sujet":"Membrane","objectif":"Schéma <b>commenté</b>"},{"op":"ajouter","date":"2020-01-01","debut":"07:00","duree":45,"matiere":"${mat}"},{"op":"supprimer","id":"inconnu"}]}\n\`\`\``;
     for (let n = 30; n < t.length + 30; n += 60) { o.onText?.({ text: t.slice(0, n), delta: '' }); await pause(15); }
     return { text: t, truncated: false, ...(window.__mode === 'autreModele' ? {} : { modelApplied: o.model }) };
+  };
+  /* Leçon écrite ligne par ligne, avec les défauts qu'un agent peut commettre : bloc de code, saut de ligne brut, barre oblique isolée, objet illisible. */
+  window.__lecon = async (p, o) => {
+    const suite = p.match(/à partir de l'étape (\d)/)?.[1], q = (n, ouv) => ouv ? `{"type":"ouverte","q":"Explique ${n}","attendu":"Parce que ${n}"}` : `{"type":"qcm","q":"Question ${n} <b>?</b>","choix":["Bon ${n}","Faux A","Faux B","Faux C"],"bonne":0,"explication":"Car ${n}."}`;
+    const e = (n, ouv) => `{"titre":"Étape ${n}","texte":"Idée ${n} <img src=x onerror=\\"window.__xss=1\\">\nseconde ligne \\(x","exemple":"Exemple ${n}","exemple_du_cours":${n === 1},"ajout":"${n === 2 ? 'Hors cours' : ''}","source":"${n === 1 ? 'Notes bio' : 'Inventé'}","question":${q(n, ouv)}}`;
+    const lignes = suite ? [e(3), '{"cartes":[{"type":"definition","terme":"Osmose","definition":"Flux d’eau"},{"type":"inconnu"},{"type":"qcm","q":"Q ?","choix":["a","b"],"bonne":1,"explication":""}]}']
+      : ['Voici :\n```json', '{"plan":["Étape 1","Étape 2","Étape 3"],"objectif":"Tu sauras <b>tout</b>"}', e(1), '{"titre":"abîmée", oups}', e(2, true), ...(window.__mode === 'coupe' ? [e(3).slice(0, 60)] : [e(3), '{"cartes":[{"type":"definition","terme":"Osmose","definition":"Flux d’eau"},{"type":"inconnu"},{"type":"qcm","q":"Q ?","choix":["a","b"],"bonne":1,"explication":""}]}', '```'])];
+    let t = '', faites = 0;      // __tenir : nombre de lignes à écrire avant d'attendre
+    for (const l of lignes) { while (window.__tenir && faites >= window.__tenir) { if (o.signal?.aborted) throw { code: 'cancelled' }; await pause(15); } faites++; for (let k = 0; k < l.length; k += 90) { if (o.signal?.aborted) throw { code: 'cancelled' }; t += l.slice(k, k + 90); o.onText?.({ text: t, delta: '' }); await pause(window.__lenteur || 4); } t += '\n'; }
+    return { text: t, truncated: window.__mode === 'coupe', modelApplied: o.model };
   };
   sample.json = async (i, o = {}) => {
     const p = texteDe(i); window.__options.push({ model: o.model, modelTier: o.modelTier }); window.__appels.push(p); await pause(80);
@@ -34,6 +48,9 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
       for (const matiere of ids) for (const g of ['definition', 'qcm', 'ouverte']) { if (!p.includes(`« ${g} » :`) && g !== 'ouverte') continue; const b = { type: g, matiere, sujet: 'Membrane' };
         out.push(g === 'definition' ? { ...b, terme: 'Osmose ' + matiere, definition: 'Flux net d’eau <b>x</b>' } : g === 'qcm' ? { ...b, q: 'Quel transport consomme de l’ATP ?', choix: ['Diffusion', 'Actif', 'Osmose', 'Facilité'], bonne: 1, explication: 'Le transport actif.' } : { ...b, q: 'Compare les transports.', r: 'Passif : gradient. Actif : ATP.' }, g === 'qcm' ? { ...b, q: 'Définis <script>', choix: ['Bon', 'Mauvais'], bonne: 0, explication: '' } : { ...b, type: 'inconnu', q: 'x', r: 'y' }); }
       return out; }
+    if (p.includes('dans un schéma simple')) return window.__schema || { forme: 'suite', titre: 'Suite', blocs: [{ nom: 'A <img src=x onerror="window.__xss=1">', detail: 'a', lien: 'donne' }, { nom: 'B', detail: 'b' }] };
+    if (p.includes("a compris l'idée de cette étape")) return { verdict: p.includes('<<<\nbonne') ? 'acquis' : 'difficile', retour: 'Retour <img src=x onerror="window.__xss=1">', manque: ['La cause'] };
+    if (p.includes("il n'a pas encore compris")) return { texte: 'Autre angle', question: { type: 'qcm', q: 'Nouvelle question', choix: ['Oui', 'Non'], bonne: 0, explication: 'Voilà.' } };
     if (p.includes('corrige cette réponse')) return { verdict: 'difficile', reussi: ['Le gradient <img src=x onerror="window.__xss=1">'], manque: ["Le rôle de l'ATP"], conseil: 'Ajoute un exemple.' };
     throw { code: 'invalid_json' };
   };

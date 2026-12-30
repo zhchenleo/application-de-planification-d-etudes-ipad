@@ -135,6 +135,8 @@ function etatEtudes() {
   for (const s of ss) l.push(`${s.id} | ${s.date} ${JOURS[jour(s.date).getDay()]} | ${s.debut} | ${s.duree} | ${nomMatiere(s.matiere)} | ${s.sujet || '-'} | ${s.objectif || '-'} | ${etatDe(s)}${s.bilan?.difficultes ? ' ; difficultés : ' + s.bilan.difficultes.slice(0, 200) : ''}`);
   if (!ss.length) l.push('(aucune)');
   const dures = [...S.cartes.values()].filter(c => c.ratees > 0).sort((a, b) => b.ratees - a.ratees).slice(0, 8);
+  const lus = lecons().filter(x => x.etapes.length).slice(0, 10);
+  if (lus.length) l.push('\nLEÇONS SUIVIES DANS L’APPLICATION', ...lus.map(x => { const r = x.etapes.filter(e => e.etat === 'a_revoir').map(e => e.titre); return `- ${nomMatiere(x.matiere)} : ${x.sujet} (${x.etat === 'terminee' ? 'terminée' : 'en cours'})${r.length ? ` ; à revoir : ${r.join(', ')}` : ''}`; }));
   if (dures.length) l.push('\nCARTES SOUVENT RATÉES', ...dures.map(c => `- ${nomMatiere(c.matiere)} : ${c.q.slice(0, 120)} (${c.ratees} fois)`));
   return l.join('\n');
 }

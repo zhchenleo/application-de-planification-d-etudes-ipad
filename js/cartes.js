@@ -83,13 +83,13 @@ function faceOuverte(c, vu) {
     ${vu ? `${a ? `<div class="avis"><strong>${VERDICTS[a.verdict]}</strong>${liste('Réussi', a.reussi)}${liste('À compléter', a.manque)}${a.conseil ? `<p>${esc(a.conseil)}</p>` : ''}</div>` : ''}<div class="rep"><strong>Réponse attendue</strong>${mdVersHtml(c.r)}</div>${a ? '<p class="note">Ton agent propose une note, tu as le dernier mot.</p>' : ''}${boutonsNote(a?.verdict)}` : ''}`;
 }
 function finDeQuiz() {
-  const { res } = quiz, ok = res.filter(r => r.note === 'acquis').length, ratees = res.filter(r => r.note !== 'acquis' && S.cartes.has(r.id)), parM = {};
+  const suite = quiz.parcours && prochaineEtape(), { res } = quiz, ok = res.filter(r => r.note === 'acquis').length, ratees = res.filter(r => r.note !== 'acquis' && S.cartes.has(r.id)), parM = {};
   if (!res.length) return `<div class="fin"><p>Il n'y a plus de carte dans cette révision.</p>${bouton('finQuiz', 'Terminer', { c: 'plein' })}</div>`;
   for (const r of res) { const x = parM[r.matiere] ??= { ok: 0, n: 0 }; x.n++; if (r.note === 'acquis') x.ok++; }
   return `<div class="fin"><strong>${ok} sur ${res.length}</strong><p>${ok === res.length ? 'Tout est acquis. Ces cartes reviendront plus tard.' : 'Les cartes non acquises reviendront bientôt.'}</p></div>
     ${Object.keys(parM).length > 1 ? `<div class="par-m">${Object.entries(parM).map(([m, x]) => `<div class="jauge"><div><span>${pastille(S.matieres.get(m))}${esc(nomMatiere(m))}</span><b>${x.ok} / ${x.n}</b></div><i><u style="width:${x.ok / x.n * 100}%;background:${teinte(S.matieres.get(m))}"></u></i></div>`).join('')}</div>` : ''}
     ${ratees.length ? `<h3>À retravailler</h3><ul class="ratees">${ratees.slice(0, 12).map(r => { const c = S.cartes.get(r.id); return `<li>${pastille(S.matieres.get(c.matiere))}<span><b>${esc(c.q)}</b>${esc(c.type === 'qcm' ? c.choix[c.bonne] : c.r.slice(0, 180))}</span></li>`; }).join('')}</ul>` : ''}
-    <div class="outils centre">${ratees.length ? bouton('refaireRatees', `Refaire les ${ratees.length > 1 ? ratees.length + ' ratées' : 'ratées'}`) : ''}${quiz.serie && S.series.has(quiz.serie) ? bouton('lancerSerie', 'Nouvelle partie', { d: { id: quiz.serie } }) : ''}${bouton('finQuiz', 'Terminer', { c: 'plein' })}</div>`;
+    <div class="outils centre">${ratees.length ? bouton('refaireRatees', `Refaire les ${ratees.length > 1 ? ratees.length + ' ratées' : 'ratées'}`) : ''}${quiz.serie && S.series.has(quiz.serie) ? bouton('lancerSerie', 'Nouvelle partie', { d: { id: quiz.serie } }) : ''}${suite ? bouton('parcours', `Continuer : ${{ cartes: 'cartes', lecon: 'leçon', exercice: 'exercice' }[suite.type]}`, { c: 'plein' }) : bouton('finQuiz', 'Terminer', { c: 'plein' })}</div>`;
 }
 function repondre(note) {
   const c = carteEnCours(); if (!c) return;
@@ -97,6 +97,7 @@ function repondre(note) {
   /* Une carte révisée en avance et sue garde son échéance : seul un oubli la rapproche. */
   if (estDue(c) || note !== 'acquis') noterCarte(c.id, note);
   Object.assign(quiz, { i: quiz.i + 1, revele: false, verso: false, choix: null, texte: '', avis: null, attente: false, erreur: '' });
+  if (quiz.i >= quiz.ids.length && quiz.parcours) finirEtape(quiz.parcours);
   if (quiz.i >= quiz.ids.length && quiz.serie && S.series.has(quiz.serie)) {
     const s = S.series.get(quiz.serie), ok = quiz.res.filter(r => r.note === 'acquis').length;
     magasin.modifier('series', s.id, { resultats: [...(s.resultats || []), { date: Date.now(), ok, total: quiz.res.length }].slice(-30), maj: Date.now() });
@@ -170,20 +171,22 @@ ${genres.map(g => '- ' + FORMATS[g][0]).join('\n')}
 Formules en texte simple, sans LaTeX. Ne fais jamais référence à « l'extrait » ni au document.
 Réponds uniquement par un tableau JSON d'objets de cette forme :
 ${genres.map(g => FORMATS[g][1]).join('\n')}`, { json: true, signal });
-  const out = [];
-  for (const x of (Array.isArray(r) ? r : []).slice(0, 40)) {
-    const type = x?.type, matiere = ids.includes(x?.matiere) ? x.matiere : ids.length === 1 ? ids[0] : null;
-    if (!matiere || !genres.includes(type)) continue;
-    const base = { type, matiere, sujet: String(x.sujet || sujet || '').slice(0, 120), boite: 0, due: auj(), vues: 0, ratees: 0, cree: Date.now() };
-    if (type === 'definition' && x.terme && x.definition) out.push({ ...base, q: String(x.terme).slice(0, 300), r: String(x.definition).slice(0, 1500) });
-    if (type === 'ouverte' && x.q && x.r) out.push({ ...base, q: String(x.q).slice(0, 1500), r: String(x.r).slice(0, 3000) });
-    if (type === 'qcm' && x.q && Array.isArray(x.choix) && x.choix.length >= 2 && x.choix[x.bonne] != null) {
-      const choix = melanger(x.choix.slice(0, 6).map((t, i) => ({ t: String(t).slice(0, 400), bon: i === +x.bonne })));
-      if (choix.some(k => k.bon)) out.push({ ...base, q: String(x.q).slice(0, 1500), choix: choix.map(k => k.t), bonne: choix.findIndex(k => k.bon), r: String(x.explication || '').slice(0, 1500) });
-    }
-  }
+  const out = (Array.isArray(r) ? r : []).slice(0, 40).filter(x => genres.includes(x?.type))
+    .map(x => carteRecue(x, ids.includes(x.matiere) ? x.matiere : ids.length === 1 ? ids[0] : null, x.sujet || sujet)).filter(Boolean);
   if (!out.length) throw { code: 'invalid_json' };
   return out;
+}
+/* Met en forme un QCM écrit par l'agent, choix mélangés. Retourne null s'il est inutilisable. */
+function qcmRecu(x) {
+  if (!x?.q || !Array.isArray(x.choix) || x.choix.length < 2 || x.choix[x.bonne] == null) return null;
+  const choix = melanger(x.choix.slice(0, 6).map((t, i) => ({ t: String(t).slice(0, 400), bon: i === +x.bonne })));
+  return choix.some(k => k.bon) ? { q: String(x.q).slice(0, 1500), choix: choix.map(k => k.t), bonne: choix.findIndex(k => k.bon), r: String(x.explication || '').slice(0, 1500) } : null;
+}
+function carteRecue(x, matiere, sujet) {
+  if (!matiere || !(x?.type in GENRES)) return null;
+  const corps = x.type === 'qcm' ? qcmRecu(x) : x.type === 'definition' ? x.terme && x.definition && { q: String(x.terme).slice(0, 300), r: String(x.definition).slice(0, 1500) }
+    : x.q && x.r && { q: String(x.q).slice(0, 1500), r: String(x.r).slice(0, 3000) };
+  return corps ? { type: x.type, matiere, sujet: String(sujet || '').slice(0, 120), boite: 0, due: auj(), vues: 0, ratees: 0, cree: Date.now(), ...corps } : null;
 }
 
 /* ---------- Dialogues ---------- */

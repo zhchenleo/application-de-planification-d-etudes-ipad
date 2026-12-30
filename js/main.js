@@ -1,17 +1,17 @@
 'use strict';
 /* Assemblage : navigation, actions, dialogues, glisser-déposer, démarrage. */
 
-const VUES = { jour: ["Aujourd'hui", vueJour, 'aujourdhui'], planning: ['Planning', vuePlanning, 'planning'], matieres: ['Matières', vueMatieres, 'matieres'], cartes: ['Cartes', vueCartes, 'cartes'], agent: ['Agent', vueAgent, 'agent'] };
+const VUES = { jour: ["Aujourd'hui", vueJour, 'aujourdhui'], planning: ['Planning', vuePlanning, 'planning'], matieres: ['Matières', vueMatieres, 'matieres'], lecons: ['Leçons', vueLecons, 'lecons'], cartes: ['Cartes', vueCartes, 'cartes'], agent: ['Agent', vueAgent, 'agent'] };
 const ui = { vue: 'jour', semaine: auj(), seance: null, panneau: 'etapes', agentOnglet: 'discussion', brouillons: {}, attente: null, zen: false, recherche: '', filtre: '', filtreGenre: '', genreSeance: 'qcm', export: true, editionSeance: null, matiereRapide: '', dureeRapide: 0 };
 let glisse = null, aRendre = false, dlg = null, ctlAttente = null;
 
 /* ---------- Mémoire contextuelle & thème ---------- */
-const PANNEAUX_OK = ['etapes', 'tester', 'notes', 'agent'], ONGLETS_AGENT_OK = ['discussion', 'perso', 'cours'], GENRES_FILTRE_OK = ['', 'definition', 'qcm', 'ouverte'];
+const PANNEAUX_OK = ['etapes', 'lecon', 'tester', 'notes', 'agent'], ONGLETS_AGENT_OK = ['discussion', 'perso', 'cours'], GENRES_FILTRE_OK = ['', 'definition', 'qcm', 'ouverte'];
 function garderUI() {
   memoire.ecrire('ui', {
     vue: ui.vue, filtre: ui.filtre, filtreGenre: ui.filtreGenre, agentOnglet: ui.agentOnglet,
     panneau: ui.panneau, zen: !!ui.zen, genreSeance: ui.genreSeance,
-    matiereRapide: ui.matiereRapide, dureeRapide: ui.dureeRapide
+    matiereRapide: ui.matiereRapide, dureeRapide: ui.dureeRapide, lecon: lc?.lieu === 'lecons' ? { id: lc.id, retour: lc.retour } : null
   });
 }
 function restaurerUI() {
@@ -63,7 +63,7 @@ function rendre(force) {
   $$('[data-defile]', z).forEach(e => { if (defiles[e.dataset.defile]) e.scrollLeft = defiles[e.dataset.defile]; });
   $$('#rail [data-v]').forEach(b => b.dataset.v === ui.vue ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const n = cartesDues().length; $('#n-cartes').textContent = n > 99 ? '99+' : n || '';
-  typo(z); $$('[data-fil]', z).forEach(e => peindreFil(e.dataset.fil)); if (quiz?.lieu === 'cartes') peindreQuiz(); peindreMinuteur();
+  typo(z); $$('[data-fil]', z).forEach(e => peindreFil(e.dataset.fil)); if (quiz?.lieu === 'cartes') peindreQuiz(); if (lc?.lieu === 'lecons') peindreLecon(); peindreMinuteur();
 }
 function bandeau() {
   if (magasin.mode === 'demo') return `<div><span>Exemple avec des données fictives : rien n'est enregistré.</span>${bouton('quitterDemo', "Quitter l'exemple", { c: 'creme' })}</div>`;
@@ -75,13 +75,15 @@ function bandeau() {
 let prevu = false;
 magasin.surChange = quoi => {
   if (quoi === 'chats') { $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); if (ui.vue !== 'agent') return; const t = $('.col-chat .titre'); if (t && !!$('[data-a=viderFil]', t) !== !!tours('principal').length) { const b = $('[data-a=viderFil]', t); b ? b.remove() : t.insertAdjacentHTML('beforeend', bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } })); } return; }
+  /* Une leçon ouverte se met à jour elle-même : la redessiner ferait perdre l'endroit où l'on lit. */
+  if (quoi !== 'etat' && ui.vue === 'lecons' && lc?.lieu === 'lecons' && leconOuverte()) return;
   if (prevu) return; prevu = true;
   requestAnimationFrame(() => { prevu = false; rendre(); if (ui.seance && !S.seances.has(ui.seance) && magasin.pret()) { ui.seance = null; rendreSeance(); } });
 };
 function aller(v) {
   if (!VUES[v]) v = 'jour';
   const change = v !== ui.vue; ui.vue = v; ui.editionSeance = null;
-  if (change) { document.activeElement?.blur?.(); if (quiz?.lieu === 'cartes') { ctlCorrection?.abort(); quiz = null; } scrollTo(0, 0); }
+  if (change) { document.activeElement?.blur?.(); if (quiz?.lieu === 'cartes') { ctlCorrection?.abort(); quiz = null; } if (lc?.lieu === 'lecons') fermerLecon(); scrollTo(0, 0); }
   try { if (location.hash !== '#' + VUES[v][2]) history.replaceState(null, '', '#' + VUES[v][2]); } catch { /* cadre restreint */ }
   garderUI(); rendre(true);
 }
@@ -127,7 +129,7 @@ function remplirForm(v) { const f = $('#dlg form'); if (!f || !v) return; for (c
 
 /* ---------- Actions ---------- */
 const A = {
-  aller: d => aller(d.v), ouvrir: ({ a, n, ...args }) => { if (n === 'bilan') sauverNotes.flush?.(); ouvrir(n, args); }, fermer,
+  aller(d) { if (d.v === ui.vue && lc?.lieu === 'lecons') fermerLecon(); aller(d.v); }, ouvrir: ({ a, n, ...args }) => { if (n === 'bilan') sauverNotes.flush?.(); ouvrir(n, args); }, fermer,
   basculerTheme() { appliquerTheme(themeEffectif() === 'sombre' ? 'clair' : 'sombre'); },
   reinitFiltres() { ui.recherche = ''; ui.filtre = ''; ui.filtreGenre = ''; garderUI(); rendre(true); },
   editerRapide(d) { ui.editionSeance = d.id; rendre(true); $(`#edit-obj-${CSS.escape(d.id)}`)?.focus(); },
@@ -162,11 +164,11 @@ const A = {
     const { nom, args: { id } } = dlg, c = D[nom].suppr, avant = [];
     const oter = (col, k) => { avant.push([col, k, S[col].get(k)]); magasin.effacer(col, k); };
     if (!magasin.peutEcrire()) return;
-    if (c === 'matieres') { seances().filter(s => s.matiere === id && etatDe(s) === 'prevue').forEach(s => oter('seances', s.id)); [...S.cartes.values()].filter(x => x.matiere === id).forEach(x => oter('cartes', x.id)); }
+    if (c === 'matieres') { seances().filter(s => s.matiere === id && etatDe(s) === 'prevue').forEach(s => oter('seances', s.id)); for (const k of ['cartes', 'lecons']) [...S[k].values()].filter(x => x.matiere === id).forEach(x => { ecritures.get(x.id)?.abort(); oter(k, x.id); }); }
     const parts = S[c].get(id)?.parts; oter(c, id); fermer();
     let annule = false;
     if (c === 'documents') setTimeout(() => { if (!annule) magasin.effacerTexte(id, parts); }, 9500);
-    toast({ matieres: 'Matière supprimée, avec ses séances à venir et ses cartes.', seances: 'Séance supprimée.', cartes: 'Carte supprimée.', series: 'Série supprimée. Ses cartes sont conservées.', documents: 'Document supprimé.' }[c], 'Annuler', () => { annule = true; avant.forEach(([col, k, v]) => magasin.ecrire(col, k, v)); });
+    toast({ matieres: 'Matière supprimée, avec ses séances à venir, ses leçons et ses cartes.', seances: 'Séance supprimée.', cartes: 'Carte supprimée.', series: 'Série supprimée. Ses cartes sont conservées.', documents: 'Document supprimé.' }[c], 'Annuler', () => { annule = true; avant.forEach(([col, k, v]) => magasin.ecrire(col, k, v)); });
   },
   noterSujet(d) { const m = S.matieres.get(d.id), v = +d.v; magasin.modifier('matieres', d.id, { sujets: m.sujets.map((s, i) => i === +d.i ? { ...s, maitrise: s.maitrise === v ? v - 1 : v } : s) }); },
   async exporterICS() { enregistrerFichier('planning-pibble-study.ics', versICS()); },
@@ -187,13 +189,31 @@ const A = {
   /* cartes */
   reviser(d) { const f = c => (!d.m || c.matiere === d.m) && (!d.g || genreDe(c) === d.g), l = (d.libre ? melanger(cartes(f)) : cartesDues(f)).slice(0, 40).map(c => c.id); if (!l.length) return; aller('cartes'); lancerQuiz(l, 'cartes', { titre: d.g ? GENRES[d.g].nom : d.m ? nomMatiere(d.m) : 'Révision' }); rendre(true); scrollTo(0, 0); },
   lancerSerie: d => lancerSerie(d.id, !!d.force), garderSerie() { const id = garderSerie(lireForm(), dlg.args); if (id) { fermer(); aller('cartes'); toast('Série enregistrée.'); } },
-  refaireRatees() { lancerQuiz(quiz.res.filter(r => r.note !== 'acquis' && S.cartes.has(r.id)).map(r => r.id), quiz.lieu, { titre: 'À retravailler' }); quiz.lieu === 'seance' ? peindrePanneau() : rendre(true); },
+  refaireRatees() { lancerQuiz(quiz.res.filter(r => r.note !== 'acquis' && S.cartes.has(r.id)).map(r => r.id), quiz.lieu, { titre: 'À retravailler', parcours: quiz.parcours }); quiz.lieu === 'seance' ? peindrePanneau() : rendre(true); },
   tourner(d, el) { quiz.verso = !quiz.verso; quiz.revele = true; el.classList.toggle('tournee', quiz.verso); $('.recto', el).setAttribute('aria-hidden', quiz.verso); $('.verso', el).setAttribute('aria-hidden', !quiz.verso); $('.sous-flash').hidden = true; $('.apres-flash').hidden = false; },
   inverser() { quiz.inverse = !quiz.inverse; memoire.ecrire('inverse', quiz.inverse || null); peindreQuiz(); }, corriger, annulerCorrection() { ctlCorrection?.abort(); quiz.attente = false; peindreQuiz(); },
   genreSeance(d) { ui.genreSeance = d.g; garderUI(); peindrePanneau(); },
-  finQuiz() { ctlCorrection?.abort(); const l = quiz?.lieu; quiz = null; l === 'seance' ? peindrePanneau() : rendre(true); },
+  finQuiz() { ctlCorrection?.abort(); const l = quiz?.lieu, p = quiz?.parcours; quiz = null; l === 'seance' ? peindrePanneau() : p ? lancerEtape(null) : rendre(true); },
   reveler() { quiz.revele = true; peindreQuiz(); }, choisir(d) { quiz.choix = +d.i; quiz.revele = true; peindreQuiz(); },
   noter: d => repondre(d.v), suivante: () => repondre(quiz.choix === carteEnCours()?.bonne ? 'acquis' : 'revoir'),
+  /* parcours du jour */
+  parcours: () => { quiz = null; lancerEtape(prochaineEtape()); },
+  passerEtape(d) { if (majEtapeP(d.id, { etat: 'passee' })) toast('Étape passée.', 'Annuler', () => majEtapeP(d.id, { etat: 'a_faire' })); },
+  nouveauParcours() { const p = composerParcours(); if (!p.length) return toast('Rien à proposer pour le moment.'); ecrireParcours(p); },
+  /* leçons */
+  ouvrirLecon: d => ouvrirLecon(d.id, d.lieu), nouvelleLecon: d => ouvrir('lecon', { matiere: d.m, sujet: d.s }),
+  leconSeance() { const s = S.seances.get(ui.seance), id = s && creerLecon({ matiere: s.matiere, sujet: sujetSeance(s), blocage: s.bilan?.difficultes || '' }); if (id) ouvrirLecon(id, 'seance'); },
+  quitterLecon() { const r = lc?.retour; fermerLecon(); aller(r || 'lecons'); scrollTo(0, 0); },
+  etapeLecon: d => allerEtape(+d.k), choisirLecon: d => choisirReponse(+d.i), verifierLecon: verifierReponse, voirReponse() { lc.vu = true; lc.erreur = null; peindreLecon(); montrerSuite(); },
+  jugerLecon(d) { const l = leconOuverte(); enregistrerRep(l, lc.k, { texte: lc.reponse.trim(), verdict: d.v, soi: true }); peindreLecon(); montrerSuite(); },
+  completerLecon() { const l = leconOuverte(), r = l.etapes[lc.k].rep; lc.reponse = r.texte || ''; lc.rappel = r.manque || []; majEtape(l.id, lc.k, { rep: null }); peindreLecon(); $('#lecon-reponse')?.focus(); },
+  passerLecon() { majEtape(lc.id, lc.k, { etat: 'a_revoir' }); allerEtape(lc.k + 1); }, reprendreLecon: reprendreEtape,
+  aideLecon: d => demanderAide(d.g, !!d.refaire), annulerAide() { lc.ctl?.abort(); if (lc.attente === 'aide') lc.aide = null; Object.assign(lc, { attente: null, ctl: null, flux: '' }); peindreLecon(); },
+  annulerLecon() { const l = leconOuverte(); ecritures.get(l.id)?.abort(); if (l.etapes.length) return; ecritures.delete(l.id); magasin.effacer('lecons', l.id); A.quitterApres(); },
+  quitterApres() { const { lieu, retour } = lc; fermerLecon(); lieu === 'seance' ? peindrePanneau() : (aller(retour), rendre(true)); },
+  suiteLecon: () => ecrireLecon(lc.id), finirIci() { majLecon(lc.id, { complet: true }); peindreLecon(); }, terminerLecon,
+  refaireLecon() { const l = leconOuverte(); majLecon(l.id, { etat: 'en_cours', i: 0, cartes: [], etapes: l.etapes.map(e => ({ ...e, rep: null, etat: 'a_faire', essais: 0 })) }); allerEtape(0); },
+  supprimerLecon(d) { const l = S.lecons.get(d.id); if (!l) return; ecritures.get(l.id)?.abort(); if (!magasin.effacer('lecons', l.id)) return; if (lc?.id === l.id) A.quitterApres(); toast('Leçon supprimée. Ses cartes sont conservées.', 'Annuler', () => magasin.ecrire('lecons', l.id, l)); },
   /* séance */
   demarrer(d) { fermer(); demarrerSeance(d.id); }, reprendre() { if (mn) demarrerSeance(mn.seanceId); },
   quitterSeance() { sauverNotes.flush?.(); const s = ui.seance; if (mn?.seanceId === s && msTravail() > 60000 && S.seances.get(s)?.etat !== 'faite') magasin.modifier('seances', s, { minutes: Math.round(msTravail() / 60000) }); if (mn && !mn.marche && !msTravail()) { mn = null; garderMn(); } ui.seance = null; quiz = null; rendreSeance(); rendre(true); },
@@ -234,7 +254,7 @@ async function enregistrerFichier(filename, data) {
 
 /* ---------- Validation des sauvegardes JSON ---------- */
 const estObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
-const NOMS_COLLECTIONS = { matieres: 'Matières', seances: 'Séances', cartes: 'Cartes', series: 'Séries', documents: 'Documents', reglages: 'Réglages', chats: 'Discussions' };
+const NOMS_COLLECTIONS = { matieres: 'Matières', seances: 'Séances', lecons: 'Leçons', cartes: 'Cartes', series: 'Séries', documents: 'Documents', reglages: 'Réglages', chats: 'Discussions' };
 const texteDe = (x, max = 5000) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, max) : '';
 const listeDe = (x, f = estObjet) => (Array.isArray(x) ? x : []).filter(f);
 const nombreDe = (x, min, max, defaut) => x !== null && x !== '' && Number.isFinite(+x) ? borne(+x, min, max) : defaut;
@@ -256,6 +276,12 @@ function normaliserEntree(c, v, id) {
     if (!o.q) return null;
     if (o.type === 'qcm') { o.choix = listeDe(o.choix, x => texteDe(x)).map(x => texteDe(x)); if (o.choix.length < 2 || !(o.bonne in o.choix)) return null; o.bonne = +o.bonne; }
   }
+  if (c === 'lecons') {
+    const q = x => estObjet(x) && texteDe(x.q) && (x.type === 'qcm' ? listeDe(x.choix, y => texteDe(y)).length > 1 && x.bonne in x.choix : !!texteDe(x.r));
+    Object.assign(o, { matiere: texteDe(o.matiere), sujet: texteDe(o.sujet, 240) || 'Leçon', objectif: texteDe(o.objectif), blocage: texteDe(o.blocage), fini: dateValide(o.fini) ? o.fini : '', etat: o.etat === 'terminee' ? 'terminee' : 'en_cours', complet: !!o.complet, i: Math.round(nombreDe(o.i, 0, 20, 0)), plan: listeDe(o.plan, x => typeof x === 'string'), sources: listeDe(o.sources, x => typeof x === 'string'),
+      cartes: listeDe(o.cartes).map(x => normaliserEntree('cartes', x)).filter(x => x && x.type in GENRES),
+      etapes: listeDe(o.etapes, e => estObjet(e) && texteDe(e.texte) && q(e.question)).map(e => ({ ...e, titre: texteDe(e.titre, 140) || 'Étape', texte: texteDe(e.texte, 6000), exemple: texteDe(e.exemple), ajout: texteDe(e.ajout), etat: ['compris', 'a_revoir'].includes(e.etat) ? e.etat : 'a_faire', essais: nombreDe(e.essais, 0, 99, 0), aides: aidesSaines(e.aides), rep: estObjet(e.rep) && e.rep.verdict in VERDICTS ? { ...e.rep, ...('manque' in e.rep ? { manque: listeDe(e.rep.manque, x => typeof x === 'string') } : {}) } : null })) });
+  }
   if (c === 'series') Object.assign(o, { nom: texteDe(o.nom, 60) || 'Série', nombre: Math.round(nombreDe(o.nombre, 1, 100, 10)), matieres: listeDe(o.matieres, x => typeof x === 'string'), genres: listeDe(o.genres, x => x in GENRES), resultats: listeDe(o.resultats, r => estObjet(r) && r.total > 0 && r.ok >= 0) });
   if (c === 'documents') Object.assign(o, { titre: texteDe(o.titre, 120) || 'Document', type: o.type in TYPES_DOC ? o.type : Object.keys(TYPES_DOC)[0], matiere: texteDe(o.matiere), taille: nombreDe(o.taille, 0, 1e9, 0), parts: Math.round(nombreDe(o.parts, 0, 1000, 0)) });
   if (c === 'chats') o.tours = listeDe(o.tours, t => estObjet(t) && typeof t.content === 'string').map(t => 'actions' in t && !Array.isArray(t.actions) ? { ...t, actions: null } : t);
@@ -264,9 +290,12 @@ function normaliserEntree(c, v, id) {
     o.jours = Object.fromEntries(Object.entries(o.jours).map(([j, l]) => [j, listeDe(l, p => Array.isArray(p) && heureValide(p[0]) && heureValide(p[1]))]));
     const d = dispos(); Object.assign(o, { duree: nombreDe(o.duree, 15, 240, d.duree), pause: nombreDe(o.pause, 0, 120, d.pause), maxJour: nombreDe(o.maxJour, 15, 1440, d.maxJour) });
   }
+  if (c === 'reglages' && id === 'parcours') o.etapes = listeDe(o.etapes, e => estObjet(e) && ['cartes', 'lecon', 'exercice'].includes(e.type) && texteDe(e.id)).map(e => ({ ...e, matiere: texteDe(e.matiere), sujet: texteDe(e.sujet), etat: ['faite', 'passee'].includes(e.etat) ? e.etat : 'a_faire' }));
+  if (c === 'reglages' && id === 'temps') o.jours = Object.fromEntries(Object.entries(estObjet(o.jours) ? o.jours : {}).filter(([j, l]) => dateValide(j) && estObjet(l)).map(([j, l]) => [j, Object.fromEntries(Object.entries(l).filter(([, n]) => n > 0 && n <= 1440).map(([m, n]) => [m, +n]))]));
   if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
   return o;
 }
+const aidesSaines = a => { const o = {}; for (const g of ['simple', 'exemple', 'bases']) if (estObjet(a) && texteDe(a[g])) o[g] = texteDe(a[g]); const s = estObjet(a?.schema) ? schemaRecu({ ...a.schema, lignes: listeDe(a.schema.lignes).map(l => l.c) }) : null; if (s) o.schema = s; return o; };
 const APPS_CONNUES = ['pibble-study', 'etude'];      // « etude » : copies faites sous l'ancien nom
 function analyserSauvegarde(raw) {
   const o = JSON.parse(raw);
@@ -309,7 +338,8 @@ const SAISIES = {
   },
   reglerAgent() { if (magasin.mode !== 'demo') magasin.majSauvegarde('en_cours'); sauverAgent(); },
   recherche(e) { ui.recherche = e.value; $('#liste-cartes').innerHTML = listeCartes(cartesFiltrees()); },
-  reponse(e) { quiz.texte = e.value; }
+  reponse(e) { quiz.texte = e.value; },
+  reponseLecon(e) { lc.reponse = e.value; memoire.ecrire('brouillon-lecon', { id: lc.id, k: lc.k, texte: e.value }); }
 };
 const CHANGES = {
   reglerAgent: () => { sauverAgent(); sauverAgent.flush(); },
@@ -317,6 +347,9 @@ const CHANGES = {
   filtreGenre(e) { ui.filtreGenre = e.value; garderUI(); e.blur(); rendre(true); },
   compte() { const z = $('#compte-serie'); if (z) { z.textContent = texteCompte(serieDuForm(lireForm())); typo(z); } },
   genreCarte(e) { const v = lireForm(), a = { ...dlg.args, genre: e.value }; ouvrir('carte', a); remplirForm({ bonne: '0', ...v }); $(`#dlg [name=genre][value=${e.value}]`).focus(); },
+  matLecon(e) { const v = lireForm(); ouvrir('lecon', { matiere: e.value }); remplirForm({ blocage: v.blocage, autre: v.autre }); $('#l-mat').focus(); },
+  majEtapeP() { const v = lireForm(), type = v.type; ouvrir('etapeParcours', { ...dlg.args, type, matiere: v.matiere }); $(`#dlg [name=type][value=${type}]`).focus(); },
+  carteLecon(e) { const i = +e.dataset.i; lc.cartesNon = lc.cartesNon.filter(x => x !== i); if (!e.checked) lc.cartesNon.push(i); }, maitriseLecon(e) { lc.maitrise = +e.value; }, sujetLecon(e) { lc.ajouterSujet = e.checked; },
   activerDoc: e => magasin.modifier('documents', e.dataset.id, { actif: e.checked }),
   majSujets(e) { $('#s-sujets').innerHTML = listeSujets('s-liste', e.value); $('#s-sujet').value = ''; },
   fichiers(e) { ajouterFichiers(e.files); e.value = ''; }, importType(e) { imports[e.dataset.i].type = e.value; peindreImports(); }, importMat(e) { imports[e.dataset.i].matiere = e.value; },
@@ -393,7 +426,7 @@ document.addEventListener('keydown', ev => {
   }
   if (ev.ctrlKey || ev.metaKey || ev.altKey || estChampTexte(ev.target) || $('#dlg').open) return;
   if (ev.key === ' ' && !ev.target.closest('button, a, [role=button], summary, [tabindex="0"]')) {
-    if (mn && S.seances.has(mn.seanceId) && (ui.seance || quiz?.lieu !== 'cartes')) { ev.preventDefault(); basculer(); }
+    if (mn && S.seances.has(mn.seanceId) && (ui.seance || (quiz?.lieu !== 'cartes' && !lc))) { ev.preventDefault(); basculer(); }
     return;
   }
   if (ui.seance) return;
@@ -401,6 +434,7 @@ document.addEventListener('keydown', ev => {
     ev.preventDefault();
     if (ui.vue === 'cartes') ouvrir('carte');
     else if (ui.vue === 'matieres') ouvrir('matiere');
+    else if (ui.vue === 'lecons') { if (!lc) ouvrir('lecon'); }
     else if (ui.vue === 'jour' && $('#ajout-rapide-obj')) $('#ajout-rapide-obj').focus();
     else ouvrir('seance', { date: ui.vue === 'planning' ? (ui.semaine < auj() && lundi(ui.semaine) === lundi(auj()) ? auj() : ui.semaine) : auj() });
     return;
@@ -473,6 +507,15 @@ function chargerDemo() {
   C.forEach(([type, m, su, q, r, choix, bonne], i) => S.cartes.set('c' + i, { id: 'c' + i, type, matiere: m, sujet: su, q, r, ...(choix ? { choix, bonne } : {}), boite: i % 3, due: i % 4 === 3 ? plus(auj(), 2) : auj(), vues: i, ratees: i % 3 ? 0 : 1, cree: 1 }));
   S.series.set('q1', { id: 'q1', nom: 'Quiz du dimanche', matieres: ['bio', 'stat', 'hist', 'chi'], genres: ['definition', 'qcm'], nombre: 5, source: 'revoir', maj: 2, resultats: [[2, 5], [3, 5], [3, 5], [4, 5]].map(([ok, total], i) => ({ ok, total, date: i })) });
   S.series.set('q2', { id: 'q2', nom: 'Sciences, réponses rédigées', matieres: ['bio', 'chi'], genres: ['ouverte'], nombre: 10, source: 'revoir', maj: 1, resultats: [] });
+  const E = (titre, texte, exemple, question, plusInfos = {}) => ({ titre, texte, exemple, exempleDuCours: true, ajout: '', source: 'Notes de biologie, chapitres 1 à 6', question, rep: null, aides: {}, etat: 'a_faire', essais: 0, ...plusInfos });
+  S.lecons.set('l1', { id: 'l1', matiere: 'bio', sujet: 'Respiration cellulaire', blocage: '', objectif: "À la fin, tu sauras suivre le glucose jusqu'à l'ATP et dire ce qui se passe à chaque étape.", plan: ["D'où vient l'énergie", 'La glycolyse', 'Le cycle de Krebs', 'La chaîne respiratoire'], sources: ['Notes de biologie, chapitres 1 à 6'], cartes: [
+    { type: 'definition', matiere: 'bio', sujet: 'Respiration cellulaire', boite: 0, due: auj(), vues: 0, ratees: 0, cree: 1, q: 'Glycolyse', r: 'Découpage du glucose en deux pyruvates, dans le cytosol, sans dioxygène.' }, { type: 'ouverte', matiere: 'bio', sujet: 'Respiration cellulaire', boite: 0, due: auj(), vues: 0, ratees: 0, cree: 1, q: "Pourquoi la cellule produit-elle peu d'ATP sans dioxygène ?", r: "Sans accepteur final d'électrons, la chaîne respiratoire s'arrête. Il ne reste que la glycolyse, qui donne 2 ATP par glucose." }],
+    i: 2, fini: '', etat: 'en_cours', complet: true, cree: 1, maj: 3, etapes: [
+    E("D'où vient l'énergie", "Tes cellules dépensent de l'énergie en permanence. Leur monnaie s'appelle **l'ATP**. La respiration cellulaire sert à en fabriquer : elle démonte le **glucose** petit à petit, avec du dioxygène, et récupère son énergie.\n\nLe bilan : glucose + 6 O₂ → 6 CO₂ + 6 H₂O + énergie.", "C'est la même transformation globale qu'une combustion, mais en de nombreuses petites étapes : l'énergie est captée au lieu de partir d'un coup en chaleur.", { type: 'qcm', q: 'Pourquoi la cellule dégrade-t-elle le glucose en plusieurs étapes ?', choix: ['Pour aller plus vite', "Pour capter l'énergie au lieu de la perdre en chaleur", 'Pour éviter de produire du CO₂', "Pour se passer d'eau"], bonne: 1, r: "Chaque petite étape libère une quantité d'énergie que la cellule peut récupérer." }, { etat: 'compris', rep: { choix: 1, verdict: 'acquis' } }),
+    E('La glycolyse', "La première étape a lieu dans le **cytosol**. Le glucose, une molécule à 6 carbones, est coupé en deux **pyruvates** à 3 carbones. La cellule gagne au total **2 ATP** et 2 NADH, des transporteurs d'électrons.\n\nCette étape n'utilise pas de dioxygène.", 'Pendant un sprint, le dioxygène arrive trop lentement : tes muscles comptent alors beaucoup sur la glycolyse.', { type: 'ouverte', q: "Que devient le glucose pendant la glycolyse, et où cela se passe-t-il ?", r: 'Il est coupé en deux pyruvates, dans le cytosol.' }, { etat: 'compris', essais: 1, rep: { texte: 'Il est coupé en deux pyruvates dans le cytosol.', verdict: 'acquis', retour: "C'est exact : le produit et le lieu y sont.", manque: [] } }),
+    E('Le cycle de Krebs', "Le pyruvate entre dans la **matrice mitochondriale**. Il y perd un carbone et devient l'**acétyl-CoA**, qui entre dans le cycle de Krebs.\n\nÀ chaque tour, le cycle libère **2 CO₂** et charge des transporteurs d'électrons, le **NADH** et le **FADH₂**. Il produit peu d'ATP directement : son rôle est surtout de remplir ces transporteurs.", 'Un glucose donne deux pyruvates, donc deux acétyl-CoA : le cycle fait **deux tours** par glucose.', { type: 'qcm', q: 'Quel est le rôle principal du cycle de Krebs ?', choix: ["Fabriquer directement presque tout l'ATP", "Charger des transporteurs d'électrons", 'Couper le glucose en deux', "Transformer le dioxygène en eau"], bonne: 1, r: "Le NADH et le FADH₂ portent ensuite leurs électrons à la chaîne respiratoire, qui produit l'essentiel de l'ATP." }, { ajout: "Le CO₂ que tu expires vient en grande partie de cette étape et de l'entrée du pyruvate dans la mitochondrie.", aides: {
+      simple: "Imagine un rond-point. L'acétyl-CoA y entre, fait un tour et perd ses carbones sous forme de CO₂. Pendant le tour, des camions, le NADH et le FADH₂, se chargent d'électrons, puis partent les livrer plus loin.", schema: { forme: 'cycle', titre: 'Un tour du cycle de Krebs', blocs: [{ nom: 'Acétyl-CoA', detail: '2 carbones entrent', lien: "se lie à l'oxaloacétate" }, { nom: 'Citrate', detail: '6 carbones', lien: 'libère 2 CO₂' }, { nom: 'Oxaloacétate', detail: '4 carbones, NADH et FADH₂ chargés', lien: 'prêt pour un autre tour' }] } } }),
+    E('La chaîne respiratoire', "Le NADH et le FADH₂ livrent leurs électrons à la **membrane interne** de la mitochondrie. Le passage des électrons sert à pomper des **protons** d'un seul côté de la membrane.\n\nEn revenant, les protons font tourner l'**ATP synthase**, qui fabrique l'essentiel de l'ATP. À la fin, le **dioxygène** reçoit les électrons et forme de l'eau.", "C'est le principe d'un barrage : on accumule de l'eau d'un côté, puis son retour fait tourner une turbine.", { type: 'ouverte', q: "Explique pourquoi la production d'ATP chute si le dioxygène manque.", r: "Le dioxygène est l'accepteur final des électrons. Sans lui, la chaîne se bloque, les protons ne sont plus pompés et l'ATP synthase s'arrête." })] });
   S.documents.set('d1', { id: 'd1', titre: 'Notes de biologie, chapitres 1 à 6', type: 'cours', matiere: 'bio', parts: 1, taille: 41000, actif: true, cree: 2 }); magasin.textesMem.set('d1', 'Le cycle de Krebs se déroule dans la matrice mitochondriale.');
   S.documents.set('d2', { id: 'd2', titre: 'Plan de cours, statistiques', type: 'plan', matiere: 'stat', parts: 1, taille: 6200, actif: true, cree: 1 }); magasin.textesMem.set('d2', "Plan de cours de statistiques.");
   aller('jour'); rendre(true);
@@ -481,7 +524,7 @@ function chargerDemo() {
 /* ---------- Démarrage ---------- */
 function demarrer(etat) {
   restaurerUI();
-  const savedVue = memoire.lire('ui')?.vue;
+  const savedVue = memoire.lire('ui')?.vue, lue = memoire.lire('ui')?.lecon;      // la leçon ouverte se retrouve après un rechargement
   ui.vue = vueDuHash() || (savedVue && VUES[savedVue] ? savedVue : 'jour');
   if (etat?.ui) { Object.assign(ui, etat.ui); if (etat.demo) chargerDemo(); }
   ui.export = true;
@@ -494,6 +537,7 @@ function demarrer(etat) {
     if (repris || !magasin.pret()) return; repris = true;
     if (mn && !S.seances.has(mn.seanceId)) { mn = null; garderMn(); }
     if (etat?.quiz) { quiz = etat.quiz; rendre(true); }
+    if (ui.vue === 'lecons' && lue && S.lecons.has(lue.id)) ouvrirLecon(lue.id, 'lecons', lue.retour in VUES ? lue.retour : 'lecons');
     if (etat?.ui?.seance && S.seances.has(etat.ui.seance)) { rendreSeance(); }
     if (etat?.dlg && D[etat.dlg.nom] && etat.dlg.nom !== 'import') { ouvrir(etat.dlg.nom, etat.dlg.args); remplirForm(etat.valeurs); }
   };

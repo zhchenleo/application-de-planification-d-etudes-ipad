@@ -46,7 +46,7 @@ const memoire = {
 };
 
 /* ---------- Magasin ---------- */
-const COLLECTIONS = ['matieres', 'seances', 'cartes', 'series', 'documents', 'reglages', 'chats'];
+const COLLECTIONS = ['matieres', 'seances', 'lecons', 'cartes', 'series', 'documents', 'reglages', 'chats'];
 const S = Object.fromEntries(COLLECTIONS.map(c => [c, new Map()]));
 
 const magasin = {
@@ -74,6 +74,8 @@ const magasin = {
       this.col(c).onSnapshot(snap => {
         if (this.mode !== 'db') return;
         S[c] = new Map(snap.docs.map(d => [d.id, { ...d.data(), id: d.id }]));
+        /* Un changement encore en cours d'envoi est plus récent que la copie reçue : il reste prioritaire. */
+        for (const [cle, f] of this.file) if (cle.startsWith(c + '/')) { const id = cle.slice(c.length + 1); f.corps ? S[c].set(id, { ...f.corps, id }) : S[c].delete(id); }
         if (!snap.metadata.fromCache && !this.confirme.has(c)) {
           this.confirme.add(c);
           if (this.pret()) { clearTimeout(minuteur); this.lent = false; this.surChange('etat'); }
@@ -122,8 +124,8 @@ const magasin = {
     }
     const cle = c + '/' + id, f = this.file.get(cle);
     const propre = corps && JSON.parse(JSON.stringify(corps));
-    if (f) { f.suivant = { corps: propre }; return; }
-    const etat = { suivant: { corps: propre } };
+    if (f) { f.suivant = { corps: propre }; f.corps = propre; return; }
+    const etat = { suivant: { corps: propre }, corps: propre };
     this.file.set(cle, etat);
     this.majSauvegarde('en_cours', this.sauvegarde.enCours + 1);
     (async () => {
@@ -185,7 +187,9 @@ const nomMatiere = id => S.matieres.get(id)?.nom || 'Sans matière';
 const finDe = s => enMin(s.debut) + s.duree;
 const etatDe = s => s.etat === 'faite' ? 'faite'
   : (s.date < auj() || (s.date === auj() && finDe(s) < maintenantMin())) && !(typeof mn !== 'undefined' && mn?.seanceId === s.id) ? 'manquee' : 'prevue';
-const minutesFaites = f => seances().filter(s => s.etat === 'faite' && f(s)).reduce((t, s) => t + (s.minutes ?? s.duree), 0);
+/* Temps passé dans les leçons et les cartes en dehors d'une séance, relevé à la minute (voir parcours.js). */
+const tempsLibre = () => Object.entries(S.reglages.get('temps')?.jours || {}).flatMap(([date, l]) => Object.entries(l).map(([matiere, minutes]) => ({ date, matiere, minutes })));
+const minutesFaites = f => [...seances().filter(s => s.etat === 'faite'), ...tempsLibre()].filter(f).reduce((t, s) => t + (s.minutes ?? s.duree), 0);
 const maitriseDe = m => {
   const notes = (m.sujets || []).map(s => s.maitrise).filter(Boolean);
   return notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : (m.maitrise || 0);

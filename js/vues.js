@@ -4,6 +4,7 @@
 const TRACES = {
   jour: '<path d="M4 19h16M7 19v-6M12 19V6M17 19v-9"/>', planning: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.500 3.500v4"/>',
   matieres: '<path d="M12 6.500C10 5 7 4.700 4 5v13.500c3-.3 6 0 8 1.500 2-1.500 5-1.800 8-1.500V5c-3-.3-6 0-8 1.500zM12 6.500V20"/>', cartes: '<rect x="3.500" y="8" width="13" height="12" rx="2.500"/><path d="M8 4.500h9.500a3 3 0 0 1 3 3V16"/>',
+  lecons: '<path d="M12 5L2.500 9.500 12 14l9.500-4.500z"/><path d="M6.500 11.700v4.300c1.500 1.500 3.500 2.300 5.500 2.300s4-.8 5.500-2.300v-4.300M21.500 9.500v5"/>', drapeau: '<path d="M6 21V4M6 5h11l-2.500 4L17 13H6"/>',
   agent: '<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/><path d="M8.500 10h7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', gauche: '<path d="M14.500 6l-6 6 6 6"/>', droite: '<path d="M9.500 6l6 6-6 6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>', importer: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   lire: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', pause: '<path d="M8.500 6v12M15.500 6v12" stroke-width="3"/>', coche: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', suppr: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>',
@@ -88,21 +89,21 @@ function vueJour() {
   if (!S.matieres.size && !S.seances.size) return `<header class="bande accueil"><h1>Prépare ta session d'examens</h1><p>Ton agent te propose un planning adapté à tes examens et à ton temps. Tu valides, puis tu étudies.</p>
     <div class="fantome" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="height:${i === 11 || i === 19 || i === 27 ? 100 : 18 + (i * 37 % 46)}%" class="${i === 11 || i === 19 || i === 27 ? 'x' : ''}"></i>`).join('')}</div></header>
     <section class="page">${blocDepart()}${magasin.mode === 'demo' ? '' : `<p class="exemple">Envie de voir avant de remplir ? ${bouton('demo', 'Explorer avec un exemple', { c: 'lien' })}</p>`}</section>`;
-  const reste = p ? ecart(auj(), p.examDate) : null, sem = seances().filter(s => lundi(s.date) === lundi(auj()));
-  const prevu = sem.reduce((t, s) => t + s.duree, 0), fait = sem.filter(s => s.etat === 'faite').reduce((t, s) => t + (s.minutes ?? s.duree), 0);
+  const reste = p ? ecart(auj(), p.examDate) : null, sem = seances().filter(s => lundi(s.date) === lundi(auj())), pc = parcours();
+  const prevu = sem.reduce((t, s) => t + s.duree, 0), fait = minutesFaites(s => lundi(s.date) === lundi(auj()));
   const ratees = seances().filter(s => etatDe(s) === 'manquee' && s.date >= plus(auj(), -14)), dues = cartesDues().length, suivante = seances().find(s => s.date > auj() && etatDe(s) === 'prevue');
   const aVenir = seances().some(s => s.date >= auj() && etatDe(s) === 'prevue');
   return `<header class="bande"><div class="tete"><div><h1>${p ? `${esc(p.nom)}, ${dansJours(reste)}` : 'Aucun examen à venir'}</h1>
       <p>${p ? `Examen le ${esc(fDate(p.examDate))}${p.examHeure ? ` à ${p.examHeure}` : ''}${p.lieu ? `, ${esc(p.lieu)}` : ''}` : 'Ajoute une date d’examen pour bâtir ton planning.'}</p></div>
       <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div></dl></div>${ligneSession()}</header>
-  <section class="page">${incomplet ? blocDepart() : ''}
+  <section class="page">${incomplet ? blocDepart() : ''}${blocParcours()}
     <div class="deux"><div><div class="titre"><h2>Aujourd'hui</h2><span>${esc(fDate(auj()))}</span>${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: auj() }, k: 'N', title: 'Nouvelle séance (N)' })}</div>
       ${formAjoutRapide()}
       ${ds.length ? ds.map(s => carteSeance(s)).join('') : `<div class="vide"><p>${aVenir ? "Rien de prévu aujourd'hui." : 'Ton planning est vide.'}</p>${aVenir ? `${bouton('ouvrir', 'Ajouter une séance', { i: 'plus', d: { n: 'seance', date: auj() } })}${bouton('aller', 'Voir le planning', { d: { v: 'planning' } })}` : bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}</div>`}
       ${suivante ? `<h3 class="ensuite">Ensuite</h3>${carteSeance(suivante, true)}` : ''}</div>
     <aside>
       ${ratees.length ? `<div class="bloc"><h3>${pluriel(ratees.length, 'séance manquée', 'séances manquées')}</h3><p>Replace-${ratees.length > 1 ? 'les' : 'la'} dans tes prochains créneaux libres.</p>${bouton('replacer', 'Replanifier', { c: 'plein' })}</div>` : ''}
-      <div class="bloc"><h3>${dues ? pluriel(dues, 'carte à revoir', 'cartes à revoir') : 'Aucune carte à revoir'}</h3><p>${dues ? 'Quelques minutes suffisent.' : S.cartes.size ? 'Reviens demain.' : 'Ton agent peut en créer depuis tes cours.'}</p>${dues ? bouton('reviser', 'Réviser', { c: 'plein' }) : bouton('ouvrir', 'Créer des cartes', { d: { n: 'generer' } })}</div>
+      ${pc.some(e => e.type === 'cartes' && etatEtape(e) === 'a_faire') ? '' : `<div class="bloc"><h3>${dues ? pluriel(dues, 'carte à revoir', 'cartes à revoir') : 'Aucune carte à revoir'}</h3><p>${dues ? 'Quelques minutes suffisent.' : S.cartes.size ? 'Reviens demain.' : 'Ton agent peut en créer depuis tes cours.'}</p>${dues ? bouton('reviser', 'Réviser', { c: 'plein' }) : bouton('ouvrir', 'Créer des cartes', { d: { n: 'generer' } })}</div>`}
       <div class="bloc"><h3>Demander à ${esc(agent().nom)}</h3><div class="pistes">${PISTES.map(q => `<button type="button" data-a="piste" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>
     </aside></div></section>`;
 }
@@ -137,7 +138,7 @@ function vueMatieres() {
   const faites = seances().filter(s => s.etat === 'faite').length, ms = matieres();
   return `<section class="page"><div class="titre haut"><h1>Matières</h1>${bouton('ouvrir', 'Matière', { c: 'plein', i: 'plus', d: { n: 'matiere' }, k: 'N', title: 'Nouvelle matière (N)' })}${S.documents.size ? bouton('detecter', 'Trouver mes examens dans mes cours') : ''}</div>
     ${ms.length ? '' : `<div class="vide"><p>Ajoute tes matières avec leur date d'examen, ou laisse ton agent les trouver dans tes plans de cours.</p>${bouton('ouvrir', 'Ajouter une matière', { c: 'plein', i: 'plus', d: { n: 'matiere' } })}${S.documents.size ? bouton('detecter', 'Trouver mes examens') : bouton('ouvrir', 'Importer des cours', { i: 'importer', d: { n: 'import' } })}</div>`}
-    ${faites ? `<div class="bilan14"><div><strong>${fDuree(tot)}</strong><span>étudiées en 14 jours, ${pluriel(faites, 'séance terminée', 'séances terminées')} en tout</span></div>
+    ${faites || tot ? `<div class="bilan14"><div><strong>${fDuree(tot)}</strong><span>étudiées en 14 jours${faites ? `, ${pluriel(faites, 'séance terminée', 'séances terminées')} en tout` : ''}</span></div>
       <div class="barres" role="img" aria-label="Temps étudié par jour sur 14 jours, ${fDuree(tot)} au total">${js.map((j, i) => `<div tabindex="0" data-tip="${esc(fCourt(j))} : ${fDuree(v[i])}"><span><b style="height:${v[i] / max * 100}%"></b></span><small>${jour(j).getDate()}</small></div>`).join('')}</div></div>` : ''}
     <div class="matieres">${ms.map(m => {
       const f = minutesFaites(s => s.matiere === m.id) / 60, o = m.objectifH || 0, r = m.examDate ? ecart(auj(), m.examDate) : null, mt = maitriseDe(m);
@@ -145,7 +146,7 @@ function vueMatieres() {
         <p class="quand">${m.examDate ? `${esc(fDate(m.examDate))}${m.examHeure ? ', ' + m.examHeure : ''} : <b>${r < 0 ? 'passé' : dansJours(r)}</b>` : "Date d'examen à préciser"}</p>
         <div class="jauge"><div><span>Temps étudié</span><b>${f.toFixed(f % 1 ? 1 : 0).replace('.', ',')} h${o ? ` sur ${o} h` : ''}</b></div>${o ? `<i><u style="width:${Math.min(100, f / o * 100)}%;background:${teinte(m)}"></u></i>` : ''}</div>
         <div class="jauge"><div><span>Maîtrise</span><b>${mt ? MAITRISE[Math.round(mt)] : 'À évaluer'}</b></div></div>
-        ${(m.sujets || []).length ? `<ul class="sujets">${m.sujets.map((s, i) => `<li><span>${esc(s.nom)}</span><div class="crans" role="group" aria-label="Maîtrise de ${esc(s.nom)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-a="noterSujet" data-id="${m.id}" data-i="${i}" data-v="${n}" aria-pressed="${n <= (s.maitrise || 0)}" aria-label="${MAITRISE[n]}" data-tip="${MAITRISE[n]}"><i style="--t:${teinte(m)}"></i></button>`).join('')}</div></li>`).join('')}</ul>` : `<p class="rien">Aucun sujet. Ajoute-les pour un planning plus précis.</p>`}</article>`;
+        ${(m.sujets || []).length ? `<ul class="sujets">${m.sujets.map((s, i) => `<li><span>${esc(s.nom)}</span>${bouton('nouvelleLecon', '', { i: 'lecons', c: 'subtile', label: `Leçon sur ${s.nom}`, title: 'Leçon guidée', d: { m: m.id, s: s.nom } })}<div class="crans" role="group" aria-label="Maîtrise de ${esc(s.nom)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-a="noterSujet" data-id="${m.id}" data-i="${i}" data-v="${n}" aria-pressed="${n <= (s.maitrise || 0)}" aria-label="${MAITRISE[n]}" data-tip="${MAITRISE[n]}"><i style="--t:${teinte(m)}"></i></button>`).join('')}</div></li>`).join('')}</ul>` : `<p class="rien">Aucun sujet. Ajoute-les pour un planning plus précis.</p>`}</article>`;
     }).join('')}</div></section>`;
 }
 

@@ -19,7 +19,7 @@ function demarrerSeance(id) {
   const s = S.seances.get(id); if (!s) return;
   if (mn && mn.seanceId !== id) { const autre = S.seances.get(mn.seanceId); if (autre && msTravail() > 60000) magasin.modifier('seances', autre.id, { minutes: Math.round(msTravail() / 60000) }); mn = null; }
   if (!mn) { const c = memoire.lire('cycle') || '25/5', [t, p] = CYCLES[c] || CYCLES['25/5']; mn = { seanceId: id, cycle: c, travail: t, pause: p, phase: 'travail', marche: false, acc: 0, depuis: 0, fait: (s.etat === 'faite' ? 0 : s.minutes || 0) * 60000 }; garderMn(); }
-  ui.seance = id; ui.panneau = 'etapes'; quiz = null; rendreSeance();
+  fermerLecon(); ui.seance = id; ui.panneau = 'etapes'; quiz = null; rendreSeance();
 }
 function basculer() {
   if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* sans son */ }
@@ -76,13 +76,14 @@ function peindreMinuteur() {
 function rendreSeance() {
   const z = $('#seance'), s = S.seances.get(ui.seance);
   document.body.classList.toggle('en-seance', !!s);
+  if (!s && lc?.lieu === 'seance') fermerLecon();
   if (!s) { ui.seance = null; z.hidden = true; z.innerHTML = ''; peindreMinuteur(); return; }
   z.hidden = false; dernierAffichage = '';
   const m = S.matieres.get(s.matiere);
   z.innerHTML = `<div class="focus"><div class="barre">${bouton('quitterSeance', 'Quitter', { c: 'fantom', i: 'gauche', k: 'Escape', title: 'Quitter la séance (Échap)' })}<span></span>${bouton('zen', '', { c: 'fantom rond', i: 'panneau', id: 'btn-zen', label: 'Afficher ou masquer le panneau', pressed: !!ui.zen })}${bouton('ouvrir', 'Terminer', { c: 'fantom', i: 'coche', d: { n: 'bilan', id: s.id } })}</div>
       <div class="coeur"><p class="mat">${pastille(m)}${esc(nomMatiere(s.matiere))}${s.sujet ? `, ${esc(s.sujet)}` : ''}</p><h1>${esc(s.objectif || 'Séance libre')}</h1><div id="minuteur"></div>
         <div class="notes-zen"><div class="notes-zen-tete"><label for="notes-zen">Points flous (notes rapides)</label>${etatSaveHtml()}</div><textarea id="notes-zen" data-i="notes" rows="3" placeholder="Note vite un point flou ou une question sans quitter ton chrono…">${esc(s.notes || '')}</textarea></div></div></div>
-    <div class="travail"><div class="onglets" role="tablist">${[['etapes', 'Étapes'], ['tester', 'Se tester'], ['notes', 'Notes'], ['agent', agent().nom]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${ui.panneau === k}" data-a="panneau" data-p="${k}">${esc(t)}</button>`).join('')}</div><div id="panneau" role="tabpanel"></div></div>`;
+    <div class="travail"><div class="onglets" role="tablist">${[['etapes', 'Étapes'], ['lecon', 'Leçon'], ['tester', 'Se tester'], ['notes', 'Notes'], ['agent', agent().nom]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${ui.panneau === k}" data-a="panneau" data-p="${k}">${esc(t)}</button>`).join('')}</div><div id="panneau" role="tabpanel"></div></div>`;
   z.classList.toggle('zen', !!ui.zen);
   typo(z); peindreMinuteur(); peindrePanneau();
 }
@@ -99,6 +100,7 @@ function peindrePanneau() {
       : `<ol class="etapes">${e.map((x, i) => `<li class="${x.fait ? 'fait' : ''}"><button type="button" data-a="cocher" data-i="${i}" aria-pressed="${!!x.fait}"><i>${x.fait ? ico('coche') : ''}</i><span><strong>${esc(x.titre)}</strong><em>${esc(x.detail || '')}</em></span><small>${x.minutes} min<br>${TYPES_ETAPE[x.type] || ''}</small></button></li>`).join('')}</ol>
         <div class="outils">${f === e.length ? bouton('ouvrir', 'Faire le bilan', { c: 'plein', d: { n: 'bilan', id: s.id } }) : ''}${bouton('etapesAgent', 'Refaire le plan', { i: 'refaire' })}</div>`;
   }
+  if (ui.panneau === 'lecon') { z.innerHTML = panneauLecon(s); peindreLecon(); }
   if (ui.panneau === 'tester') {
     const d = cartesDues(c => c.matiere === s.matiere);
     z.innerHTML = quiz?.lieu === 'seance' ? '<div data-quiz></div>' : ui.attente === 'cartes' ? attente('Ton agent écrit tes cartes')

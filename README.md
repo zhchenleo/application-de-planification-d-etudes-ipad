@@ -1,6 +1,6 @@
 # Pibble study
 
-**Pibble study** prépare une session d'examens sur iPad : planning, séances minutées, cartes de révision et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
+**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
 
 # Guide d'utilisation
 
@@ -8,6 +8,7 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 
 - [La première fois](#la-première-fois)
 - [Chaque jour](#chaque-jour)
+- [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
 - [Les cartes](#les-cartes)
 - [Ton agent](#ton-agent)
@@ -24,7 +25,11 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 
 ## Chaque jour
 
-Tout part de l'écran **Aujourd'hui** :
+Tout part de l'écran **Aujourd'hui**.
+
+**Ton parcours du jour** te dit par quoi commencer : tes cartes à revoir, puis une leçon, puis un exercice. Il est choisi selon tes séances du jour, la date de tes examens et tes points faibles. Touche **Commencer** : chaque étape terminée te propose la suivante. **Remplacer** change une étape, **Passer** la saute, et tu peux t'arrêter puis reprendre plus tard.
+
+En dessous, tes séances :
 
 - **Commencer** lance la séance prévue.
 - Le **crayon** change l'objectif ou la durée, et **Demain** reporte la séance.
@@ -33,11 +38,23 @@ Tout part de l'écran **Aujourd'hui** :
 
 Dans **Planning**, touche un espace libre pour ajouter une séance, ou garde le doigt sur une séance pour la déplacer. **Envoyer vers Calendrier** crée un fichier avec des rappels 15 minutes avant. Refais-le si ton planning change.
 
+## Les leçons
+
+Dans **Leçons**, choisis un sujet et précise si tu veux ce qui te bloque. Ton agent écrit une leçon en 5 à 8 petites étapes : une explication courte, un exemple et une question. Tu peux commencer dès que la première étape est prête.
+
+- **Tu avances quand tu as compris.** Après une erreur, **Me l'expliquer autrement** donne une autre explication et une nouvelle question. **Passer, à revoir** te laisse continuer et garde l'étape dans le bilan.
+- **Si ce n'est pas clair**, quatre aides : **Plus simplement**, **Un exemple**, **Un schéma** et **Revenir aux bases**. Le crayon à côté choisit celles qui s'affichent.
+- **Tu sais d'où vient chaque contenu.** La leçon part de tes cours. Ce que l'agent ajoute est signalé « hors de tes cours ».
+- **À la fin**, tu choisis les cartes à garder et tu confirmes ta maîtrise du sujet. Les cartes reviennent dès le lendemain.
+
+Tu peux quitter une leçon à tout moment : elle reprend à la même étape.
+
 ## Pendant une séance
 
-Choisis un rythme (25/5, 50/10, 90/15 ou libre), puis touche **Démarrer**. À côté du minuteur, quatre onglets :
+Choisis un rythme (25/5, 50/10, 90/15 ou libre), puis touche **Démarrer**. À côté du minuteur, cinq onglets :
 
 - **Étapes** : un plan de séance à cocher.
+- **Leçon** : la leçon guidée sur le sujet de la séance.
 - **Se tester** : tes cartes à revoir, ou 5 nouvelles sur le sujet.
 - **Notes** : elles s'enregistrent toutes seules.
 - **Ton agent** : pour poser une question sur le sujet en cours.
@@ -65,5 +82,6 @@ Tu peux aussi lui demander de modifier ton planning, par exemple : « Ajoute deu
 
 - **Tes données** restent dans ton espace Claude et te suivent d'un appareil à l'autre. **Télécharger une copie**, dans **Agent → Personnaliser**, en garde une sauvegarde.
 - **Les documents scannés et les photos** ne sont pas encore lus.
-- **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude.
+- **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide ou correction en ajoute une petite.
+- **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
 - **Le mode sombre** se règle en bas du menu de gauche.
