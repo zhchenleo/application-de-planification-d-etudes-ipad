@@ -58,15 +58,19 @@ function rendre(force) {
     z.innerHTML = magasin.lent || magasin.erreur ? `<section class="page"><div class="vide"><p>${magasin.erreur ? "Tes données ne sont pas joignables. Recharge l'application." : 'Connexion à ton espace plus longue que prévu. Vérifie ta connexion internet.'}</p></div></section>` : '<div class="charge" role="status" aria-label="Ouverture"><i></i><i></i><i></i></div>';
     return;
   }
-  z.innerHTML = VUES[ui.vue][1]();
+  const html = VUES[ui.vue][1]();
+  /* Un enregistrement en arrière-plan ne redessine pas la discussion : les photos et le QCM en cours restent en place. */
+  if (ui.vue === 'agent' && z.dataset.vue === 'agent' && z.lu === html) { compterDues(); return $$('[data-fil]', z).forEach(e => peindreFil(e.dataset.fil)); }
+  z.innerHTML = z.lu = html;
   z.dataset.vue = ui.vue;
   $$('[data-defile]', z).forEach(e => { if (defiles[e.dataset.defile]) e.scrollLeft = defiles[e.dataset.defile]; });
   $$('#rail [data-v]').forEach(b => b.dataset.v === (VUES[ui.vue][3] || ui.vue) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  const n = cartesDues().length + erreursDues().length; $('#n-cartes').textContent = n > 99 ? '99+' : n || '';
+  compterDues();
   typo(z); $$('[data-fil]', z).forEach(e => peindreFil(e.dataset.fil)); if (quiz?.lieu === 'cartes') peindreQuiz(); if (lc?.lieu === 'lecons') peindreLecon(); peindreMinuteur();
   /* Un enregistrement en arrière-plan ne referme pas ce que l'on est en train de lire. */
   if (volets.length) $$('details', z).forEach(d => { if (volets.includes(nomVolet(d))) d.open = true; });
 }
+const compterDues = () => { const n = cartesDues().length + erreursDues().length; $('#n-cartes').textContent = n > 99 ? '99+' : n || ''; };
 function bandeau() {
   if (magasin.mode === 'demo') return `<div><span>Exemple avec des données fictives : rien n'est enregistré.</span>${bouton('quitterDemo', "Quitter l'exemple", { c: 'plein' })}</div>`;
   if (magasin.mode === 'local' && window.claude?.use) return "<div><span>Ton espace en ligne n'est pas joignable : ce que tu fais ici reste sur cet appareil.</span></div>";
@@ -78,7 +82,9 @@ let prevu = false;
 magasin.surChange = quoi => {
   if (quoi === 'matieres' || quoi === 'etat') suivreMaitrise();
   suivreSousous();
-  if (quoi === 'chats') { $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); if (ui.vue !== 'agent') return; const t = $('.col-chat .titre'); if (t && !!$('[data-a=viderFil]', t) !== !!tours('principal').length) { const b = $('[data-a=viderFil]', t); b ? b.remove() : t.insertAdjacentHTML('beforeend', bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } })); } return; }
+  if (quoi === 'chats') { $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); if (ui.vue !== 'agent') return; const t = $('.col-chat .titre'); if (t && !!$('[data-a=viderFil]', t) !== !!tours('principal').length) { const b = $('[data-a=viderFil]', t); b ? b.remove() : t.insertAdjacentHTML('beforeend', bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } })); $('#vue').lu = vueAgent(); } return; }
+  /* L'écran de l'agent n'affiche rien de ces éléments : la discussion garde sa place. */
+  if (ui.vue === 'agent' && ['cartes', 'erreurs', 'series', 'seances', 'lecons'].includes(quoi)) { compterDues(); return $$('[data-fil]').forEach(e => peindreFil(e.dataset.fil)); }
   /* Une leçon ouverte se met à jour elle-même : la redessiner ferait perdre l'endroit où l'on lit. */
   if (quoi !== 'etat' && ui.vue === 'lecons' && lc?.lieu === 'lecons' && leconOuverte()) return;
   if (prevu) return; prevu = true;
@@ -184,12 +190,13 @@ const A = {
   /* agent */
   piste(d) { ui.agentOnglet = 'discussion'; aller('agent'); envoyer('principal', d.q); },
   envoyerPiste: d => envoyer(d.f, d.q), arreterFil: d => fil(d.f).enCours?.abort(),
-  reessayerFil(d) { const t = tours(d.f), i = t.findLastIndex(m => m.role === 'user'); if (i < 0) return; const q = t[i].content; ecrireTours(d.f, t.slice(0, i)); envoyer(d.f, q); },
-  viderFil(d) { const t = tours(d.f); if (fil(d.f).enCours) return toast("Attends la fin de la réponse, ou arrête-la."); fil(d.f).erreur = ''; ecrireTours(d.f, []); toast('Nouvelle discussion.', 'Annuler', () => ecrireTours(d.f, t)); },
+  reessayerFil(d) { const t = tours(d.f), i = t.findLastIndex(m => m.role === 'user'); if (i < 0) return; const { content, photos } = t[i]; ecrireTours(d.f, t.slice(0, i)); envoyer(d.f, content, photos || []); },
+  retirerJoint: d => retirerJoint(d.f, d.k), choisirPhotos, photoCours, repondreQcm, suiteQcm, garderQcm,
+  viderFil(d) { if (fil(d.f).enCours) return toast("Attends la fin de la réponse, ou arrête-la."); fil(d.f).erreur = ''; effacerFil(d.f); },
   examiner(d) { const m = tours(d.f)[d.i]; if (!m) return; const a = nettoyerActions(m.actions); a.length ? ouvrir('proposition', { actions: a, f: d.f, i: d.i }) : toast('Cette proposition est dépassée. Demandes-en une nouvelle.'); },
   refuser(d) { ecrireTours(d.f, tours(d.f).map((m, i) => i === +d.i ? { ...m, etat: 'refusee' } : m)); },
   ongletAgent(d) { ui.agentOnglet = d.o; garderUI(); rendre(true); },
-  retirerFichier(d) { imports.splice(+d.i, 1); peindreImports(); },
+  retirerFichier(d) { imports.splice(+d.i, 1)[0]?.ctl?.abort(); peindreImports(); },
   /* cartes */
   reviser(d) { const f = c => (!d.m || c.matiere === d.m) && (!d.g || genreDe(c) === d.g), l = (d.libre ? melanger(cartes(f)) : cartesDues(f)).slice(0, 40).map(c => c.id); if (!l.length) return; aller('cartes'); lancerQuiz(l, 'cartes', { titre: d.g ? GENRES[d.g].nom : d.m ? nomMatiere(d.m) : 'Révision' }); rendre(true); scrollTo(0, 0); },
   lancerSerie: d => lancerSerie(d.id, !!d.force), garderSerie() { const id = garderSerie(lireForm(), dlg.args); if (id) { fermer(); aller('cartes'); toast('Série enregistrée.'); } },
@@ -198,7 +205,7 @@ const A = {
   inverser() { quiz.inverse = !quiz.inverse; memoire.ecrire('inverse', quiz.inverse || null); peindreQuiz(); }, corriger, annulerCorrection() { ctlCorrection?.abort(); quiz.attente = false; peindreQuiz(); },
   genreSeance(d) { ui.genreSeance = d.g; garderUI(); peindrePanneau(); },
   finQuiz() { ctlCorrection?.abort(); const l = quiz?.lieu, p = quiz?.parcours, e = quiz?.erreurs; quiz = null; l === 'seance' ? peindrePanneau() : p ? lancerEtape(null) : e ? aller('erreurs') : rendre(true); },
-  reveler() { quiz.revele = true; peindreQuiz(); }, choisir(d) { quiz.choix = +d.i; quiz.revele = true; peindreQuiz(); },
+  reveler() { quiz.revele = true; peindreQuiz(); }, choisir(d) { quiz.choix = +d.c; quiz.revele = true; peindreQuiz(); },
   noter: d => repondre(d.v), suivante: () => repondre(quiz.choix === carteEnCours()?.bonne ? 'acquis' : 'revoir'),
   /* carnet d'erreurs et bilan de la semaine */
   reprendreErreurs: d => reprendreErreurs({ matiere: d.m || '', lieu: d.lieu }), reprendreErreur: d => reprendreErreurs({ ids: [d.id] }), classerErreurs,
@@ -311,7 +318,7 @@ function normaliserEntree(c, v, id) {
   }
   if (c === 'series') Object.assign(o, { nom: texteDe(o.nom, 60) || 'Série', nombre: Math.round(nombreDe(o.nombre, 1, 100, 10)), matieres: listeDe(o.matieres, x => typeof x === 'string'), genres: listeDe(o.genres, x => x in GENRES), resultats: listeDe(o.resultats, r => estObjet(r) && r.total > 0 && r.ok >= 0) });
   if (c === 'documents') Object.assign(o, { titre: texteDe(o.titre, 120) || 'Document', type: o.type in TYPES_DOC ? o.type : Object.keys(TYPES_DOC)[0], matiere: texteDe(o.matiere), taille: nombreDe(o.taille, 0, 1e9, 0), parts: Math.round(nombreDe(o.parts, 0, 1000, 0)) });
-  if (c === 'chats') o.tours = listeDe(o.tours, t => estObjet(t) && typeof t.content === 'string').map(t => 'actions' in t && !Array.isArray(t.actions) ? { ...t, actions: null } : t);
+  if (c === 'chats') o.tours = listeDe(o.tours, t => estObjet(t) && typeof t.content === 'string').map(({ qcm, photos, ...t }) => { const q = qcmSain(qcm), p = listeDe(photos, x => estObjet(x) && /^[\w-]{1,60}$/.test(x.k)).slice(0, 10).map(x => ({ k: x.k, ...(/^[\w-]{1,60}$/.test(x.id) ? { id: x.id } : {}) })); return { ...t, ...('actions' in t && !Array.isArray(t.actions) ? { actions: null } : {}), ...(q ? { qcm: q } : {}), ...(p.length ? { photos: p } : {}) }; });
   if (c === 'reglages' && id === 'dispos') {
     if (!estObjet(o.jours)) return null;
     o.jours = Object.fromEntries(Object.entries(o.jours).map(([j, l]) => [j, listeDe(l, p => Array.isArray(p) && heureValide(p[0]) && heureValide(p[1]))]));
@@ -328,7 +335,7 @@ function normaliserEntree(c, v, id) {
   if (c === 'reglages' && id === 'pibble') Object.assign(o, { actif: o.actif === true, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, o.roles?.[k] !== false])) });
   if (c === 'reglages' && id === 'niche') {
     const nombres = (x, garder, max) => Object.fromEntries(Object.entries(estObjet(x) ? x : {}).filter(([k, n]) => garder(k) && n > 0 && n <= max).map(([k, n]) => [k, +n]));
-    Object.assign(o, { gains: nombres(o.gains, k => /^[stlep]-.{1,90}$/.test(k), 1e4), depense: nombreDe(o.depense, 0, 1e7, 0), mange: nombres(o.mange, k => Object.hasOwn(ALIMENTS, k), 1e6), ventre: { v: nombreDe(o.ventre?.v, 0, 100, 0), t: nombreDe(o.ventre?.t, 0, Date.now(), 0) } });
+    Object.assign(o, { gains: nombres(o.gains, k => /^[stlepq]-.{1,90}$/.test(k), 1e4), depense: nombreDe(o.depense, 0, 1e7, 0), mange: nombres(o.mange, k => Object.hasOwn(ALIMENTS, k), 1e6), ventre: { v: nombreDe(o.ventre?.v, 0, 100, 0), t: nombreDe(o.ventre?.t, 0, Date.now(), 0) } });
   }
   if (c === 'reglages' && id === 'jour') { if (!dateValide(o.date)) return null; Object.assign(o, { energie: Object.hasOwn(ENERGIES, o.energie) ? o.energie : '', difficile: ['petite', 'repos'].includes(o.difficile) ? o.difficile : '', difficiles: listeDe(o.difficiles, dateValide) }); }
   if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
@@ -386,6 +393,7 @@ const CHANGES = {
   filtreGenre(e) { ui.filtreGenre = e.value; garderUI(); e.blur(); rendre(true); },
   compte() { const z = $('#compte-serie'); if (z) { z.textContent = texteCompte(serieDuForm(lireForm())); typo(z); } },
   genreCarte(e) { const v = lireForm(), a = { ...dlg.args, genre: e.value }; ouvrir('carte', a); remplirForm({ bonne: '0', ...v }); $(`#dlg [name=genre][value=${e.value}]`).focus(); },
+  matQcm(e) { const v = lireForm(); ouvrir('qcm', { ...dlg.args, matiere: e.value }); remplirForm({ nombre: v.nombre, niveau: v.niveau }); $('#q-mat').focus(); },
   matLecon(e) { const v = lireForm(); ouvrir('lecon', { matiere: e.value }); remplirForm({ blocage: v.blocage, autre: v.autre }); $('#l-mat').focus(); },
   modeDifficile(e) { ouvrir('difficile', { mode: e.value }); $(`#dlg [name=mode][value=${e.value}]`).focus(); },
   majEtapeP() { const v = lireForm(), type = v.type; ouvrir('etapeParcours', { ...dlg.args, type, matiere: v.matiere }); $(`#dlg [name=type][value=${type}]`).focus(); },
@@ -406,7 +414,7 @@ document.addEventListener('click', ev => {
   if (el.dataset.a === 'creerIci' && ev.target.closest('.blocs')) return;
   A[el.dataset.a]?.({ ...el.dataset }, el, ev);
 });
-document.addEventListener('input', ev => { const e = ev.target; if (e.closest('.compo')) { ui.brouillons[e.closest('.compo').dataset.f] = e.value; grandir(e); } if (e.dataset.i in SAISIES) SAISIES[e.dataset.i](e); });
+document.addEventListener('input', ev => { const e = ev.target; if (e.matches('.compo textarea')) { ui.brouillons[e.closest('.compo').dataset.f] = e.value; grandir(e); } if (e.dataset.i in SAISIES) SAISIES[e.dataset.i](e); });
 document.addEventListener('change', ev => { const e = ev.target; if (e.dataset.c in CHANGES) CHANGES[e.dataset.c](e); });
 document.addEventListener('focusout', () => setTimeout(() => { if (aRendre && !saisieEnCours()) rendre(); }, 150));
 const grandir = e => { e.style.height = 'auto'; e.style.height = Math.min(180, e.scrollHeight) + 'px'; };
@@ -437,8 +445,7 @@ document.addEventListener('submit', ev => {
     rendre(true); return;
   }
   if (f.matches('.compo')) {
-    const t = $('textarea', f), cle = f.dataset.f; if (!t.value.trim()) return;
-    if (fil(cle).enCours) return toast('Ton agent répond encore.');
+    const t = $('textarea', f), cle = f.dataset.f; if (!(t.value.trim() || joints[cle]?.length) || !peutEnvoyer(cle)) return;
     const v = t.value; t.value = ''; ui.brouillons[cle] = ''; grandir(t); envoyer(cle, v); return;
   }
   if (f.closest('#dlg') && dlg && D[dlg.nom]) {
@@ -490,7 +497,7 @@ document.addEventListener('keydown', ev => {
 $('#dlg').addEventListener('cancel', ev => { ev.preventDefault(); fermer(); });
 $('#dlg').addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget && dlg?.nom !== 'attente' && ['seance', 'matiere'].includes(dlg?.nom) && !Object.values(lireForm()).some(Boolean)) fermer(); });
 document.addEventListener('dragover', ev => { if (ev.dataTransfer?.types.includes('Files')) ev.preventDefault(); });
-document.addEventListener('drop', ev => { if (!ev.dataTransfer?.files.length) return; ev.preventDefault(); if (dlg?.nom !== 'import') ouvrir('import'); ajouterFichiers(ev.dataTransfer.files); });
+document.addEventListener('drop', ev => { if (!ev.dataTransfer?.files.length) return; ev.preventDefault(); const l = ev.dataTransfer.files, z = !dlg && ev.target.closest?.('[data-fil]'); if (z && ia.images && [...l].every(estImage)) return joindrePhotos(z.dataset.fil, l); if (dlg?.nom !== 'import') ouvrir('import'); ajouterFichiers(l); });
 
 /* ---------- Déplacer une séance : appui long au doigt, glisser direct à la souris ou au trackpad ---------- */
 document.addEventListener('pointerdown', ev => {
@@ -567,6 +574,11 @@ function chargerDemo() {
     ['stat', 'Lois usuelles', 'qcm', 'Quelle loi compte des succès parmi n essais indépendants ?', 'Chaque essai a la même probabilité de succès.', 'La loi de Poisson', 'confusion', '', -2, 2, 1, ['La loi de Poisson', 'La loi binomiale', 'La loi normale', 'La loi uniforme'], 1, []],
     ['hist', 'Guerre froide', 'definition', 'Doctrine Truman', "Aide américaine aux pays menacés par l'expansion soviétique, annoncée en 1947.", '', 'oubli', '', -1, 2, 2, null, null, []]];
   X.forEach(([m, su, type, q, r, donne, cause, pourquoi, j, reussites, fois, choix, bonne, variantes], i) => S.erreurs.set('e' + i, { id: 'e' + i, origine: 'moi', matiere: m, sujet: su, type, q, r, ...(choix ? { choix, bonne } : {}), donne, cause, causePar: '', pourquoi, fois, reussites, due: plus(auj(), Math.max(0, j)), dernier: plus(auj(), -2), etat: reussites > 1 ? 'corrigee' : 'active', corrigee: reussites > 1 ? auj() : '', variantes, cree: Date.now() - (i < 5 ? 0 : 6) * 864e5, maj: 9 - i }));
+  const QD = (q, choix, bonne, r) => ({ q, choix, bonne, r });
+  S.chats.set('principal', { id: 'principal', tours: [{ role: 'user', content: 'Fais-moi un QCM sur la respiration cellulaire.' }, { role: 'assistant', content: 'Voici trois questions, de la plus simple à la plus exigeante.', qcm: { id: 'demo', titre: 'Respiration cellulaire', matiere: 'bio', sujet: 'Respiration cellulaire', rep: [1], i: 1, fini: '', questions: [
+    QD('Où se déroule la glycolyse ?', ['Dans la matrice mitochondriale', 'Dans le cytosol', 'Dans le noyau', 'Sur la membrane interne'], 1, 'Elle a lieu dans le cytosol et ne demande pas de dioxygène.'),
+    QD('Quel est le rôle du dioxygène dans la chaîne respiratoire ?', ['Il découpe le glucose', 'Il transporte les protons', "Il reçoit les électrons à la fin de la chaîne", "Il fabrique directement l'ATP"], 2, "C'est l'accepteur final d'électrons : avec des protons, il forme de l'eau."),
+    QD("Un poison laisse passer les protons à travers la membrane interne. Que devient la production d'ATP ?", ['Elle chute', 'Elle double', 'Elle ne change pas', 'Elle se déplace dans le noyau'], 0, "Sans gradient de protons, l'ATP synthase n'a plus rien pour tourner.")] } }] });
   const avant = { bio: [4, 1, 3, 1], stat: [2, 3, 1, 0], hist: [3, 3, 2], chi: [5, 3, 1, 0] };
   S.reglages.set('suivi', { id: 'suivi', maitrise: { [plus(lundi(auj()), -1)]: Object.fromEntries(M.map(([id, , , , , , , su]) => [id, su.map((n, k) => ({ n, v: avant[id][k] }))])) }, cartes: { [plus(auj(), -5)]: { stat: { n: 8, ok: 5 }, hist: { n: 6, ok: 5 } }, [plus(auj(), -1)]: { bio: { n: 9, ok: 7 }, chi: { n: 5, ok: 2 } }, [auj()]: { bio: { n: 4, ok: 3 } } } });
   S.reglages.set('bilans', { id: 'bilans', semaines: { [lundi(auj())]: { date: auj(), texte: "**Ce qui avance** : la respiration cellulaire est passée de fragile à en cours, et tu as terminé deux erreurs de ton carnet.\n\n**Ce qui coince** : tu confonds encore des notions voisines, surtout en statistiques avec la valeur p.\n\n**Pour la suite** : commence par le sujet affiché en priorité, avec une leçon courte, puis reprends les erreurs qui s'y rapportent." } } });
@@ -591,13 +603,13 @@ function demarrer(etat) {
     if (repris || !magasin.pret()) return; repris = true;
     if (mn && !S.seances.has(mn.seanceId)) { mn = null; garderMn(); }
     if (etat?.quiz) { quiz = etat.quiz; rendre(true); }
-    reprendreVoix();
+    reprendreVoix(); purgerPhotos();
     if (ui.vue === 'lecons' && lue && S.lecons.has(lue.id)) ouvrirLecon(lue.id, 'lecons', lue.retour in VUES ? lue.retour : 'lecons');
     if (etat?.ui?.seance && S.seances.has(etat.ui.seance)) { rendreSeance(); }
     if (etat?.dlg && D[etat.dlg.nom] && etat.dlg.nom !== 'import') { ouvrir(etat.dlg.nom, etat.dlg.args); remplirForm(etat.valeurs); }
   };
   magasin.ouvrir(); if (ui.vue === 'jour') setTimeout(pluieFeuilles, 900);
-  window.claude?.use?.('sample').then(f => { ia.fn = f; }).catch(() => { ia.fn = null; });
+  window.claude?.use?.('sample').then(f => { ia.fn = f; reperePhotos(f); }).catch(() => { ia.fn = null; });
 }
 addEventListener('hashchange', () => { const v = vueDuHash(); if (v && v !== ui.vue) aller(v); });
 let largeur = innerWidth; addEventListener('resize', () => { if (innerWidth !== largeur) { largeur = innerWidth; rendre(); } });

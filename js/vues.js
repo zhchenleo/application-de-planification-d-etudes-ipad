@@ -12,6 +12,7 @@ const TRACES = {
   monte: '<path d="M7 17L17 7M9 7h8v8"/>', descend: '<path d="M7 7l10 10M17 9v8H9"/>',
   soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   nuage: '<path d="M7.500 18.500a4 4 0 0 1-.6-7.950 5.500 5.500 0 0 1 10.600-.9A4.450 4.450 0 0 1 17 18.500z"/>',
+  photo: '<path d="M4 9a2.500 2.500 0 0 1 2.500-2.500H8L9.500 4.500h5L16 6.500h1.500A2.500 2.500 0 0 1 20 9v7.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500z"/><circle cx="12" cy="12.500" r="3.300"/>', qcm: '<path d="M3.500 7l1.800 1.800L8.500 5.500M3.500 16l1.800 1.800 3.200-3.300M12 7.500h8.500M12 16.500h8.500"/>',
   micro: '<rect x="9" y="3" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', coeur: '<path d="M12 19.500C5 15 3.500 11.500 4 8.800 4.700 5.200 9.500 4.500 12 8.300c2.500-3.800 7.300-3.100 8 .5.500 2.700-1 6.200-8 10.700z"/>',
   balle: '<circle cx="12" cy="12" r="8.500"/><path d="M5.500 6.500c3.500 3 3.500 8 0 11M18.500 6.500c-3.500 3-3.500 8 0 11"/>',
   sousou: '<circle cx="12" cy="12" r="9.500" fill="#f3bd58" stroke="#9a6420"/><g fill="#8a5212" stroke="none"><path d="M12 11.500c2.300 0 4.200 2 4.200 3.700 0 2-2.300 1.600-4.200 1.600s-4.200.4-4.200-1.600c0-1.700 1.900-3.700 4.200-3.700z"/><circle cx="7.300" cy="10.800" r="1.450"/><circle cx="10.300" cy="8.300" r="1.550"/><circle cx="13.700" cy="8.300" r="1.550"/><circle cx="16.700" cy="10.800" r="1.450"/></g>',
@@ -112,7 +113,7 @@ function vueJour() {
       <div class="bloc"><h3>Demander à ${esc(agent().nom)}</h3><div class="pistes">${PISTES.map(q => `<button type="button" data-a="piste" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>
     </aside></div></section>`;
 }
-const PISTES = ["Que dois-je étudier en priorité aujourd'hui ?", 'Mon planning est-il réaliste ?', 'Interroge-moi sur mon sujet le plus fragile'];
+const PISTES = ["Que dois-je étudier en priorité aujourd'hui ?", 'Mon planning est-il réaliste ?', 'Fais-moi un QCM sur mon sujet le plus fragile'];
 
 /* ---------- Planning ---------- */
 const etroit = () => innerWidth < 760;
@@ -177,20 +178,35 @@ function vueAgent() {
         ${docs.length ? `<p class="note">Ton agent lit les cours activés et n'utilise que les passages utiles à ta question.</p><ul class="docs">${docs.map(d => `<li><label class="bascule"><input type="checkbox" ${d.actif !== false ? 'checked' : ''} data-c="activerDoc" data-id="${d.id}" aria-label="Utiliser ${esc(d.titre)}"><span></span></label><button type="button" data-a="ouvrir" data-n="doc" data-id="${d.id}"><strong>${esc(d.titre)}</strong><small>${TYPES_DOC[d.type]}${d.matiere ? ', ' + esc(nomMatiere(d.matiere)) : ''}, ${pluriel(Math.max(1, Math.round(d.taille / 1800)), 'page', 'pages')} de texte</small></button></li>`).join('')}</ul>` : `<div class="vide"><p>Ajoute tes notes, plans de cours et anciens examens. Ton agent s'appuiera dessus pour planifier, expliquer et t'interroger.</p></div>`}</div>`}
     </div></section>`;
 }
-const coquilleFil = cle => `<div class="fil" data-fil="${cle}"><div class="messages" aria-live="polite"></div><form class="compo" data-f="${cle}"><textarea id="compo-${cle}" rows="1" placeholder="Écris à ${esc(agent().nom)}" aria-label="Message">${esc(ui.brouillons[cle] || '')}</textarea>${boutonMicro('compo-' + cle)}<button type="submit" class="b plein rond" aria-label="Envoyer">${ico('envoi')}</button></form></div>`;
+const coquilleFil = cle => `<div class="fil" data-fil="${cle}"><div class="messages" aria-live="polite"><div class="tours"></div><div class="direct"></div></div><div class="barre-fil" data-barre="${cle}">${barreFil(cle)}</div><form class="compo" data-f="${cle}">${boutonPhoto(cle)}<textarea id="compo-${cle}" rows="1" placeholder="Écris à ${esc(agent().nom)}" aria-label="Message">${esc(ui.brouillons[cle] || '')}</textarea>${boutonMicro('compo-' + cle)}<button type="submit" class="b plein rond" aria-label="Envoyer">${ico('envoi')}</button></form></div>`;
 
 function peindreFil(cle, suivre) {
   const boite = $(`[data-fil="${CSS.escape(cle)}"] .messages`); if (!boite) return;
-  const f = fil(cle), t = tours(cle), bas = boite.scrollHeight - boite.scrollTop - boite.clientHeight < 80;
-  const pistes = cle === 'principal' ? [...PISTES, 'Ajoute deux séances cette semaine sur ma matière la moins avancée'] : ['Explique-moi ce sujet simplement', 'Donne-moi un exercice', 'Corrige mes notes de séance'];
+  const f = fil(cle), t = tours(cle), [zt, zd] = boite.children, bas = enBas(boite), avant = boite.lus || [];
+  const pistes = cle === 'principal' ? [...PISTES, 'Ajoute deux séances cette semaine sur ma matière la moins avancée'] : ['Explique-moi ce sujet simplement', 'Fais-moi un QCM sur ce sujet', 'Donne-moi un exercice', 'Corrige mes notes de séance'];
   const p = f.partiel ? separer(f.partiel) : null;
-  boite.innerHTML = (t.length || f.enCours ? '' : `<div class="debut">${pibble('visage', 'assis')}<p>${cle === 'principal' ? 'Il connaît tes examens, ton planning et tes cours. Il propose, tu valides.' : 'Pose une question sur la séance en cours.'}</p><div class="pistes">${pistes.map(q => `<button type="button" data-a="envoyerPiste" data-f="${cle}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`)
-    + t.map((m, i) => `<div class="msg ${m.role === 'user' ? 'moi' : 'lui'}">${m.role === 'user' ? `<p>${esc(m.content).replace(/\n/g, '<br>')}</p>` : mdVersHtml(m.content)}${m.coupe ? '<p class="note">Réponse interrompue.</p>' : ''}${m.actions ? cartePropo(cle, i, m) : ''}</div>`).join('')
-    + (f.enCours ? `<div class="msg lui">${p?.texte ? mdVersHtml(p.texte) : ''}${!p?.texte || p.ouvert ? `<div class="pense">${pibble('visage', 'pense')}<p class="reflechit">${p?.ouvert ? 'Prépare une proposition' : 'Réfléchit'}…</p></div>` : ''}${bouton('arreterFil', 'Arrêter', { i: 'stop', d: { f: cle } })}</div>` : '')
-    + (f.erreur ? `<div class="msg lui erreur"><p>${esc(f.erreur)}</p>${bouton('reessayerFil', 'Réessayer', { d: { f: cle } })}</div>` : '');
-  typo(boite);
-  if (suivre ? bas || !f.partiel : true) boite.scrollTop = boite.scrollHeight;
+  /* Seuls les messages qui ont changé sont redessinés : les photos ne clignotent pas et un QCM en cours reste en place. */
+  const lus = boite.lus = t.map((m, i) => htmlTour(cle, i, m));
+  lus.forEach((x, i) => { if (x === avant[i]) return; const g = document.createElement('template'); g.innerHTML = x; const e = g.content.firstElementChild; typo(e); zt.children[i] ? zt.children[i].replaceWith(e) : zt.append(e); });
+  while (zt.children.length > lus.length) zt.lastElementChild.remove();
+  const poser = (z, h) => { if (z.lu !== h) { z.lu = h; z.innerHTML = h; typo(z); } };
+  if (f.enCours) {
+    if (!$('.flux', zd)) { zd.lu = null; zd.innerHTML = '<div class="msg lui"><div class="flux"></div><div class="suite-f"></div></div>'; }
+    const nq = p?.ouvert === 'qcm' ? (p.qcm.match(/"choix"/g) || []).length : 0;
+    poser($('.flux', zd), p?.texte ? mdVersHtml(p.texte) : '');
+    poser($('.suite-f', zd), `${!p?.texte || p.ouvert ? `<div class="pense">${pibble('visage', 'pense')}<p class="reflechit">${p?.ouvert === 'qcm' ? `Écrit ton QCM${nq ? `, question ${nq}` : ''}` : p?.ouvert ? 'Prépare une proposition' : 'Réfléchit'}…</p></div>` : ''}${bouton('arreterFil', 'Arrêter', { i: 'stop', d: { f: cle } })}`);
+  } else poser(zd, (t.length ? '' : `<div class="debut">${pibble('visage', 'assis')}<p>${cle === 'principal' ? 'Il connaît tes examens, ton planning et tes cours. Il propose, tu valides.' : 'Pose une question sur la séance en cours.'}</p><div class="pistes">${pistes.map(q => `<button type="button" data-a="envoyerPiste" data-f="${cle}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`)
+    + (f.erreur ? `<div class="msg lui erreur"><p>${esc(f.erreur)}</p>${bouton('reessayerFil', 'Réessayer', { d: { f: cle } })}</div>` : ''));
+  /* On suit la réponse tant qu'on est en bas. Un nouveau QCM se présente par son début. Le reste du temps, on ne bouge pas. */
+  const neuf = f.n !== t.length, dernier = zt.lastElementChild; f.n = t.length;
+  if (neuf && t.at(-1)?.qcm && !f.enCours) boite.scrollTop += dernier.getBoundingClientRect().top - boite.getBoundingClientRect().top - 8;
+  else if (neuf || (suivre && (bas || !f.partiel)) || (!avant.length && f.haut == null)) boite.scrollTop = boite.scrollHeight;
+  else if (!avant.length) boite.scrollTop = f.haut;
 }
+const enBas = b => b.scrollHeight - b.scrollTop - b.clientHeight < 80;
+document.addEventListener('scroll', ev => { const b = ev.target; if (b.matches?.('.messages')) fil(b.parentElement.dataset.fil).haut = enBas(b) ? null : b.scrollTop; }, { capture: true, passive: true });
+const htmlTour = (cle, i, m) => m.role === 'user' ? `<div class="msg moi">${photosTour(cle, i, m)}${m.content ? `<p>${esc(m.content).replace(/\n/g, '<br>')}</p>` : ''}</div>`
+  : `<div class="msg lui">${mdVersHtml(m.content)}${m.coupe ? '<p class="note">Réponse interrompue.</p>' : ''}${m.qcmRate ? '<p class="note">Ce QCM n’a pas pu être lu. Redemande-le à ton agent.</p>' : ''}${m.actions ? cartePropo(cle, i, m) : ''}${m.qcm ? carteQcm(cle, i, m.qcm) : ''}</div>`;
 const cartePropo = (cle, i, m) => !m.actions.length ? '<p class="note">Cette proposition ne contenait aucun changement applicable.</p>'
   : `<div class="propo"><strong>${resumeActions(m.actions)}</strong>${m.etat === 'attente' ? `<div>${bouton('examiner', 'Examiner', { c: 'plein', d: { f: cle, i } })}${bouton('refuser', 'Refuser', { d: { f: cle, i } })}</div>` : `<span>${m.etat === 'appliquee' ? 'Appliquée' : 'Refusée'}</span>`}</div>`;
 function resumeActions(a, fait) {

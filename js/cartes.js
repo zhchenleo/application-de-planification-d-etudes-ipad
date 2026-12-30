@@ -74,7 +74,8 @@ function faceDefinition(c, vu) {
   return `<button type="button" class="flash ${quiz.verso ? 'tournee' : ''}" data-a="tourner" aria-label="Retourner la carte"><span class="feuille">${face(recto, 'recto', quiz.verso)}${face(verso, 'verso', !quiz.verso)}</span></button>
     <div class="sous-flash" ${vu ? 'hidden' : ''}><p class="note">Réponds de mémoire, puis touche la carte.</p>${bouton('inverser', quiz.inverse ? 'Commencer par le terme' : 'Commencer par la définition', { i: 'refaire' })}</div><div class="apres-flash" ${vu ? '' : 'hidden'}>${boutonsNote()}</div>`;
 }
-const faceQCM = (c, vu) => `<div class="q">${mdVersHtml(c.q)}</div><div class="choix">${c.choix.map((t, i) => `<button type="button" data-a="choisir" data-i="${i}" ${vu ? 'disabled' : ''} class="${vu ? i === c.bonne ? 'bon' : i === quiz.choix ? 'faux' : 'pale' : ''}"><i>${vu && i === c.bonne ? ico('coche') : vu && i === quiz.choix ? ico('fermer') : 'ABCDEF'[i]}</i><span>${esc(t)}</span></button>`).join('')}</div>
+const listeChoix = (c, choisi, vu, action, d) => `<div class="choix">${c.choix.map((t, i) => `<button type="button" data-a="${action}" ${Object.entries(d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} data-c="${i}" ${vu ? 'disabled' : ''} class="${vu ? i === c.bonne ? 'bon' : i === choisi ? 'faux' : 'pale' : ''}"><i>${vu && i === c.bonne ? ico('coche') : vu && i === choisi ? ico('fermer') : 'ABCDEF'[i]}</i><span>${esc(t)}</span></button>`).join('')}</div>`;
+const faceQCM = (c, vu) => `<div class="q">${mdVersHtml(c.q)}</div>${listeChoix(c, quiz.choix, vu, 'choisir', {})}
   ${vu ? `<div class="rep"><strong>${quiz.choix === c.bonne ? 'Bonne réponse' : 'Pas tout à fait'}</strong>${mdVersHtml(c.r || '')}</div>${bouton('suivante', 'Continuer', { c: 'plein grand' })}` : ''}`;
 function faceOuverte(c, vu) {
   const a = quiz.avis, liste = (t, l) => l.length ? `<h4>${t}</h4><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';

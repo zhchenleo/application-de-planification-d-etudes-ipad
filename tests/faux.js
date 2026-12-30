@@ -14,15 +14,24 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
   const texteDe = i => typeof i === 'string' ? i : i.map(t => t.content).join('\n');
   window.__options = [];
   const sample = async (i, o = {}) => {
-    window.__options.push({ model: o.model, modelTier: o.modelTier }); window.__appels.push(texteDe(i)); await pause(60);
+    window.__options.push({ model: o.model, modelTier: o.modelTier, images: (o.images || []).map(b => ({ type: b.type, taille: b.size })) }); window.__appels.push(texteDe(i)); if (o.images?.length) window.__images = o.images; await pause(60);
     if (window.__mode === 'limite') throw { code: 'rate_limited', message: 'x' };
-    if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
+    if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.aborted ? ko({ code: 'cancelled' }) : o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
     const d = new Date(); d.setDate(d.getDate() + 1); const j = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     if (window.__mode === 'limiteLecon' && texteDe(i).includes('leçon guidée')) throw { code: 'rate_limited', message: 'x' };
     if (texteDe(i).includes('leçon guidée')) return window.__lecon(texteDe(i), o);
     if (/NOTION : nom de la notion/.test(texteDe(i))) return { text: 'NOTION : Gradient\n\nUne différence de **quantité** <img src=x onerror="window.__xss=1">', truncated: false, modelApplied: o.model };
     if (/mots courants|nouvel exemple/.test(texteDe(i))) { o.onText?.({ text: 'Imagine une', delta: '' }); await pause(30); return { text: 'Imagine une **porte** <img src=x onerror="window.__xss=1">.', truncated: false, modelApplied: o.model }; }
     if (/le mot de fin de semaine/.test(texteDe(i))) { o.onText?.({ text: '**Ce qui avance** : Krebs', delta: '' }); await pause(250); if (o.signal?.aborted) throw { code: 'cancelled' }; return { text: '**Ce qui avance** : Krebs <img src=x onerror="window.__xss=1">.\n\n**Pour la suite** : une leçon.', truncated: false, modelApplied: o.model }; }
+    if (/transcris fidèlement/.test(texteDe(i))) { if (window.__mode === 'vide') return { text: 'RIEN', truncated: false }; const n = window.__lots = (window.__lots || 0) + 1; return { text: `TITRE : « Biologie 2.1 La membrane »\n\n# Page ${n} <b>x</b>\nBicouche lipidique`, truncated: false }; }
+    /* QCM dans la discussion : une question abîmée, une bonne réponse en lettre, du HTML hostile. */
+    const der = Array.isArray(i) ? i.at(-1).content : '';
+    if (/QCM/.test(der)) {
+      const id = texteDe(i).match(/^(\w+) \| Biologie/m)?.[1], q = (n, bonne) => `{"q":"Question ${n} <img src=x onerror=\\"window.__xss=1\\">","choix":["Bon ${n}","Faux A${n}","Faux B${n}","Faux C${n}"],"bonne":${bonne},"explication":"Parce que **${n}**."}`;
+      const t = `Voici ton QCM.\n\n\`\`\`qcm\n{"titre":"Membrane <b>1</b>","matiere":"${window.__sansMatiere ? '' : id}","sujet":"Membrane","questions":[${q(1, 0)},{"q":"Abîmée","choix":["seul"],"bonne":3},${q(2, '"A"')},\n${q(3, 0)}${window.__mode === 'coupe' ? ',{"q":"Coup' : ']}\n```'}`;
+      for (let n = 30; n < t.length + 30; n += 60) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, n), delta: '' }); await pause(window.__lenteur || 5); }
+      return { text: t, truncated: window.__mode === 'coupe', modelApplied: o.model };
+    }
     const mat = texteDe(i).match(/^(\w+) \| Biologie/m)?.[1];
     const t = `Je te propose **deux séances** <img src=x onerror="window.__xss=1">.\n\n- Membrane\n- Krebs\n\n\`\`\`proposition\n{"actions":[{"op":"ajouter","date":"${j}","debut":"07:00","duree":45,"matiere":"${mat}","sujet":"Membrane","objectif":"Schéma <b>commenté</b>"},{"op":"ajouter","date":"2020-01-01","debut":"07:00","duree":45,"matiere":"${mat}"},{"op":"supprimer","id":"inconnu"}]}\n\`\`\``;
     for (let n = 30; n < t.length + 30; n += 60) { o.onText?.({ text: t.slice(0, n), delta: '' }); await pause(15); }
@@ -41,7 +50,7 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
   sample.json = async (i, o = {}) => {
     const p = texteDe(i); window.__options.push({ model: o.model, modelTier: o.modelTier }); window.__appels.push(p); await pause(80);
     if (window.__mode === 'limite') throw { code: 'rate_limited', message: 'x' };
-    if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
+    if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.aborted ? ko({ code: 'cancelled' }) : o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
     if (p.includes('dresse la liste des matières')) { const d = new Date(); d.setDate(d.getDate() + 12); return [{ nom: 'Biologie cellulaire', examDate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, examHeure: '9:00', lieu: 'B-204', sujets: ['Membrane', 'Respiration', 'Cycle cellulaire'] }, { nom: 'Philosophie', examDate: '', examHeure: '', lieu: '', sujets: ['Éthique'] }]; }
     if (p.includes('CRÉNEAUX (numéro')) { const id = p.match(/^(\w+) \| Biologie/m)[1]; return [0, 1, 2, 3, 3, 999].map(c => ({ creneau: c, matiere: id, sujet: 'Membrane', objectif: 'Objectif ' + c })); }
     if (p.includes('découpe cette séance')) return [{ titre: 'Relire', detail: 'Chapitre 2', minutes: 20, type: 'reviser' }, { titre: 'Exercices', detail: 'n° 4', minutes: 40, type: 'pratiquer' }];
@@ -57,7 +66,10 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     if (p.includes('prépare la reprise de ces')) return [...p.matchAll(/^ERREUR (\d+)\./gm)].map(m => ({ n: +m[1], cause: +m[1] === 2 ? 'inventée' : 'confusion', pourquoi: 'Tu as pris <img src=x onerror="window.__xss=1"> pour autre chose.', attendu: 'La bonne idée.', questions: [+m[1] === 2 ? { type: 'qcm', q: 'Abîmée', choix: ['seul'], bonne: 4 } : { type: 'qcm', q: 'Autre angle ' + m[1] + ' <b>?</b>', choix: ['Juste', 'Faux 1', 'Faux 2', 'Faux 3'], bonne: 0, explication: 'Parce que.' }, { type: 'ouverte', q: 'Explique autrement ' + m[1], attendu: 'Attendu ' + m[1] }] })).concat({ n: 99, cause: 'oubli', questions: [] });
     throw { code: 'invalid_json' };
   };
-  sample.limits = async () => ({});
-  const caps = { db, user: { id: async () => 'u1' }, sample, downloads: { save: async x => { window.__telecharges.push(x); return { status: 'saved' }; } }, dictation: window.__dictee };
+  sample.limits = async () => window.__sansImages ? {} : { images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ['image/jpeg'] } };
+  window.__fichiers = new Map(Object.entries(JSON.parse(sessionStorage.getItem('fichiers') || '{}')));
+  const noter = () => sessionStorage.setItem('fichiers', JSON.stringify(Object.fromEntries(window.__fichiers)));
+  const assets = { upload: async b => { await pause(40); if (window.__plein) throw { code: 'quota_or_state', message: 'x' }; const id = 'a' + Math.random().toString(36).slice(2); window.__fichiers.set(id, b.size); noter(); return { id, url: '/_blob/' + id, sizeBytes: b.size, contentType: b.type }; }, delete: async id => { const deleted = window.__fichiers.delete(id); noter(); return { deleted }; } };
+  const caps = { db, user: { id: async () => 'u1' }, sample, downloads: { save: async x => { window.__telecharges.push(x); return { status: 'saved' }; } }, dictation: window.__dictee, assets };
   window.claude = { use: async n => { await pause(20); return caps[n] || null; } };
 })();

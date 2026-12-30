@@ -107,7 +107,7 @@ const D = {
   },
   import: {
     titre: () => 'Importer ton agent et tes cours', large: true,
-    corps: () => `<label class="depot" id="depot"><input type="file" multiple data-c="fichiers">${ico('importer')}<strong>Choisir des fichiers</strong><span>PDF, Word, texte, Markdown ou JSON. Tu peux aussi les glisser ici.</span></label>
+    corps: () => `<label class="depot" id="depot"><input type="file" multiple data-c="fichiers">${ico('importer')}<strong>Choisir des fichiers</strong><span>PDF, Word, texte, ou photos de tes notes. Tu peux aussi les glisser ici.</span></label>
       <div id="fichiers">${lignesImport()}</div>
       ${ch('Ou colle les consignes de ton agent', `<textarea id="i-texte" name="texte" rows="5" placeholder="Tu es mon tuteur…"></textarea>`)}
       ${agent().consignes ? `<label class="bascule"><input type="checkbox" name="remplacer" checked><span>Remplacer les consignes actuelles</span></label>` : ''}`,
@@ -121,7 +121,7 @@ const D = {
       if (consignes) magasin.ecrire('reglages', 'agent', { ...agent(), consignes: (garde + consignes).slice(0, 60000) });
       const docs = prets.filter(f => f.type !== 'consignes');
       patienter('Enregistrement de tes cours', async () => {
-        for (const f of docs) { const id = nouvelId(), parts = await magasin.ecrireTexte(id, f.texte); magasin.ecrire('documents', id, { titre: f.nom.replace(/\.[^.]+$/, '').slice(0, 120), type: f.type, matiere: f.matiere || '', parts, taille: f.texte.length, actif: true, cree: Date.now() }); }
+        for (const f of docs) { const id = nouvelId(), parts = await magasin.ecrireTexte(id, f.texte); magasin.ecrire('documents', id, { titre: (f.photo ? f.nom : f.nom.replace(/\.[^.]+$/, '')).slice(0, 120), type: f.type, matiere: f.matiere || '', parts, taille: f.texte.length, actif: true, cree: Date.now() }); }
         imports = []; ui.agentOnglet = docs.length ? 'cours' : 'perso';
         if (docs.length) ouvrir('importe', { n: docs.length, c: !!consignes }); else { fermer(); aller('agent'); toast('Consignes importées.'); }
       });
@@ -178,13 +178,15 @@ const vidage = oui => oui && aVenirPrevues().length ? [{ op: 'vider', ids: aVeni
 const prochaineHeure = d => { const [c] = creneaux(d, d); return c?.debut || (d === auj() ? enHeure(Math.min(1380, Math.ceil(maintenantMin() / 30) * 30)) : '18:00'); };
 
 let imports = [];
-const lignesImport = () => imports.map((f, i) => `<div class="fichier ${f.etat}"><div><strong>${esc(f.nom)}</strong><small>${f.etat === 'lecture' ? 'Lecture…' : f.etat === 'erreur' ? esc(f.erreur) : `${pluriel(Math.max(1, Math.round(f.texte.length / 1800)), 'page', 'pages')} de texte`}</small></div>
+const lignesImport = () => imports.map((f, i) => `<div class="fichier ${f.etat}"><div><strong>${esc(f.nom)}</strong><small>${f.etat === 'lecture' ? f.attente || 'Lecture…' : f.etat === 'erreur' ? esc(f.erreur) : `${pluriel(Math.max(1, Math.round(f.texte.length / 1800)), 'page', 'pages')} de texte`}</small></div>
   ${f.etat === 'ok' ? `<select data-c="importType" data-i="${i}" aria-label="Genre de ${esc(f.nom)}">${options(Object.entries(TYPES_DOC), f.type)}</select>${f.type !== 'consignes' && matieres().length ? `<select data-c="importMat" data-i="${i}" aria-label="Matière de ${esc(f.nom)}">${optMatieres(f.matiere, 'Toutes les matières')}</select>` : ''}` : ''}
   ${bouton('retirerFichier', '', { i: 'fermer', label: `Retirer ${f.nom}`, d: { i } })}</div>`).join('');
 const peindreImports = () => { const z = $('#fichiers'); if (z) z.innerHTML = lignesImport(); };
+const matiereDuNom = nom => matieres().find(m => nom.toLowerCase().includes(m.nom.toLowerCase().split(' ')[0]))?.id || '';
 async function ajouterFichiers(liste) {
-  for (const f of [...liste].slice(0, 30)) {
-    const e = { nom: f.name, etat: 'lecture', type: 'cours', matiere: matieres().find(m => f.name.toLowerCase().includes(m.nom.toLowerCase().split(' ')[0]))?.id || '' };
+  const l = [...liste].slice(0, 30), photos = l.filter(estImage); if (photos.length) ajouterPhotosCours(photos);
+  for (const f of l.filter(x => !estImage(x))) {
+    const e = { nom: f.name, etat: 'lecture', type: 'cours', matiere: matiereDuNom(f.name) };
     imports.push(e); peindreImports();
     try { e.texte = await lireFichier(f); e.type = devinerType(f.name, e.texte); e.etat = 'ok'; }
     catch (x) { e.etat = 'erreur'; e.erreur = x?.name === 'PasswordException' ? 'Ce PDF est protégé par un mot de passe.' : x?.message || 'Fichier illisible.'; }

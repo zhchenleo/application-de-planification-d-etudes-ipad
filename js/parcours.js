@@ -118,7 +118,7 @@ Object.assign(D, {
 /* Compte le temps passé dans une leçon ou une révision, tant que l'écran est visible et utilisé. Une séance a déjà son minuteur. */
 let dernierGeste = Date.now(); const cumul = {};
 for (const g of ['pointerdown', 'keydown', 'input', 'scroll']) addEventListener(g, () => { dernierGeste = Date.now(); }, { passive: true, capture: true });
-const matiereEtudiee = () => ui.seance || mn?.marche ? '' : lc?.lieu === 'lecons' && leconOuverte()?.etapes[lc.k] ? leconOuverte().matiere : quiz?.lieu === 'cartes' ? carteEnCours()?.matiere : '';
+const matiereEtudiee = () => ui.seance || mn?.marche ? '' : lc?.lieu === 'lecons' && leconOuverte()?.etapes[lc.k] ? leconOuverte().matiere : quiz?.lieu === 'cartes' ? carteEnCours()?.matiere : qcmEnCours()?.matiere || '';
 function compterTemps(ms) {
   const m = matiereEtudiee(); if (!m || document.hidden || Date.now() - dernierGeste > 180000) return;
   cumul[m] = (cumul[m] || 0) + ms; const min = Math.floor(cumul[m] / 60000); if (!min || !magasin.pret()) return;

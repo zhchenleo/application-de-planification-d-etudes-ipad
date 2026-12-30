@@ -26,7 +26,7 @@ const dessinDecor = nuit => `<svg class="decor-n" viewBox="0 0 728 260" preserve
   <g transform="translate(76 194)"><path fill="#7c8a45" d="M34-4c0-8 4-10 10-11l2 5c-4 1-5 3-5 7z"/><ellipse cx="38" cy="16" rx="34" ry="21" fill="#e58f3f"/><ellipse cx="38" cy="16" rx="18" ry="21" fill="#ee9f52"/><ellipse cx="38" cy="16" rx="6" ry="21" fill="#e58f3f"/></g></svg>`;
 
 /* ---------- Porte-monnaie ---------- */
-const PRIMES = { lecon: 10, erreur: 5, parcours: 10 }, REPU = 85, DIGERE = 12;      // DIGERE : ce que Pibble digère en une heure
+const PRIMES = { lecon: 10, erreur: 5, parcours: 10, qcm: 5 }, REPU = 85, DIGERE = 12;      // DIGERE : ce que Pibble digère en une heure
 const niche = () => { const n = S.reglages.get('niche') || {}; return { gains: n.gains || {}, depense: n.depense || 0, mange: n.mange || {}, ventre: n.ventre || { v: 0, t: 0 } }; };
 const minutesGagnees = s => Math.max(s.etat === 'faite' ? s.minutes ?? s.duree : s.minutes || 0, mn?.seanceId === s.id ? Math.floor(msTravail() / 60000) : 0);
 /* Tout ce qui rapporte, avec sa clé : chaque séance, leçon ou erreur ne compte qu'une fois, même si elle change de jour. */
@@ -35,6 +35,7 @@ function sourcesGains() {
   return [
     ...seances().map(s => ['s-' + s.id, s.date, minutesGagnees(s)]), ...tempsLibre().map(t => [`t-${t.date}-${t.matiere}`, t.date, t.minutes]),
     ...lecons().filter(l => l.etat === 'terminee').map(l => ['l-' + l.id, l.fini, PRIMES.lecon]), ...erreurs(e => e.etat === 'corrigee').map(e => ['e-' + e.id, e.corrigee, PRIMES.erreur]),
+    ...[...S.chats.values()].flatMap(c => c.tours || []).filter(t => t.qcm?.fini).map(t => ['q-' + t.qcm.id, t.qcm.fini, PRIMES.qcm]),
     ...(parcoursGagne(p) ? [['p-' + auj(), auj(), PRIMES.parcours]] : [])
   ].filter(([, , n]) => n > 0);
 }
@@ -71,7 +72,7 @@ function contenuNiche() {
     ${dort ? '' : `<div class="outils centre">${bouton('caresser', 'Caresser', { i: 'coeur' })}${bouton('jouerPibble', 'Lancer la balle', { i: 'balle' })}</div>`}
     ${pibbleFait('sousous') ? `<div class="bourse">${ico('sousou')}<p><strong>${direSousous(s)}</strong><span>${gagne ? `${direSousous(gagne)} aujourd'hui. ` : ''}1 minute d'étude = 1 sousou.</span></p></div>
       <div class="menu-p" role="group" aria-label="Menu de Pibble">${Object.entries(ALIMENTS).map(([k, a]) => `<button type="button" data-a="nourrir" data-k="${k}" data-cle="${k}" ${dort ? 'disabled' : ''} class="${a.prix > s ? 'cher' : ''}">${dessinAliment(k)}<strong>${a.nom}</strong><span>${ico('sousou')}${a.prix}</span></button>`).join('')}</div>
-      <p class="note">Une leçon terminée rapporte ${PRIMES.lecon} sousous de plus, un parcours fini ${PRIMES.parcours} et une erreur corrigée ${PRIMES.erreur}.</p>` : ''}`;
+      <p class="note">Une leçon terminée rapporte ${PRIMES.lecon} sousous de plus, un parcours fini ${PRIMES.parcours}, un QCM fait avec ton agent ${PRIMES.qcm} et une erreur corrigée ${PRIMES.erreur}.</p>` : ''}`;
 }
 function peindreNiche() {
   const z = $('#niche'); if (!z) return;

@@ -12,6 +12,8 @@ const MESSAGES_IA = {
   prompt_too_large: 'Trop de contenu envoyé à la fois. Désactive quelques cours, puis réessaie.',
   refused: "L'agent n'a pas pu répondre à cette demande. Reformule-la.",
   empty_completion: "L'agent n'a rien répondu. Reformule ta demande.",
+  images_unavailable: "Les photos ne peuvent pas être envoyées d'ici. Retire-les, puis réessaie.",
+  image_rejected: "L'agent n'a pas pu ouvrir une de tes photos. Essaie avec une autre image.",
   invalid_json: "La réponse de l'agent était inutilisable. Réessaie.",
   absent: "L'agent n'est pas disponible ici. Ouvre l'application dans Claude, connecté à ton compte."
 };
@@ -55,7 +57,7 @@ async function lireFichier(f) {
       const { items } = await (await pdf.getPage(i)).getTextContent();
       t += items.map(x => x.str + (x.hasEOL ? '\n' : '')).join('') + '\n\n';
     }
-    if (t.replace(/\s/g, '').length < 20 * pdf.numPages) throw new Error("Ce PDF est une image numérisée : il ne contient pas de texte lisible.");
+    if (t.replace(/\s/g, '').length < 20 * pdf.numPages) throw new Error("Ce PDF est une image numérisée, sans texte lisible. Importe plutôt des photos ou des captures de ses pages.");
   } else if (ext === 'docx') {
     await charger('lib/mammoth.browser.min.js');
     t = (await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value;
@@ -63,7 +65,7 @@ async function lireFichier(f) {
     t = await f.text();
     if (/^html?$/.test(ext)) t = new DOMParser().parseFromString(t, 'text/html').body.innerText || '';
     if (ext === 'json') t = consignesDeJSON(t);
-  } else throw new Error('Format non pris en charge. Utilise PDF, Word (.docx), texte, Markdown ou JSON.');
+  } else throw new Error('Format non pris en charge. Utilise PDF, Word (.docx), texte, Markdown, JSON ou des photos.');
   t = t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (!t) throw new Error('Ce fichier est vide.');
   return t.slice(0, 1200000);
@@ -158,35 +160,55 @@ const FORMAT = `RÈGLES DE L'APPLICATION
 const fils = {};
 const fil = cle => fils[cle] ??= { enCours: null, partiel: '', erreur: '' };
 const tours = cle => S.chats.get(cle)?.tours || [];
-const ecrireTours = (cle, t) => magasin.ecrire('chats', cle, { tours: t.slice(-40), maj: Date.now() });
-
-function separer(texte) {
-  const i = texte.search(/```\s*proposition/i);
-  if (i < 0) return { texte, actions: null, ouvert: false };
-  const bloc = texte.slice(i).replace(/^```\s*proposition\s*/i, ''), fin = bloc.indexOf('```');
-  let actions = null;
-  if (fin >= 0) try { actions = nettoyerActions(JSON.parse(bloc.slice(0, fin)).actions); } catch { actions = []; }
-  return { texte: (texte.slice(0, i) + (fin >= 0 ? bloc.slice(fin + 3) : '')).trim(), actions, ouvert: fin < 0 };
+/* Une discussion est un seul document, limité à 256 Ko : les plus anciens messages partent d'abord, avec leurs photos. */
+function ecrireTours(cle, t) {
+  let g = t.slice(-40); while (g.length > 2 && JSON.stringify(g).length > 190000) g = g.slice(1);
+  if (g.length < t.length) oublierPhotos(t.slice(0, t.length - g.length), g);
+  return magasin.ecrire('chats', cle, { tours: g, maj: Date.now() });
 }
 
-async function envoyer(cle, message) {
+/* Sépare ce qui se lit de ce que l'application met en forme : une proposition de planning ou un QCM. */
+const DEBUT_BLOC = /```[ \t]*(?:(proposition|qcm)\b|json\s*(?=\{\s*"(?:titre|questions)"))\s*/i;
+function separer(texte) {
+  const r = { texte, actions: null, qcm: null, ouvert: '' };
+  for (let m; !r.ouvert && (m = r.texte.match(DEBUT_BLOC));) {
+    const genre = (m[1] || 'qcm').toLowerCase(), avant = r.texte.slice(0, m.index), bloc = r.texte.slice(m.index + m[0].length), fin = bloc.search(/```/), corps = fin < 0 ? bloc : bloc.slice(0, fin);
+    if (fin < 0) r.ouvert = genre;
+    if (genre === 'qcm') r.qcm ??= corps;
+    else if (fin >= 0) try { r.actions = nettoyerActions(JSON.parse(corps).actions); } catch { r.actions = []; }
+    r.texte = avant + (fin < 0 ? '' : bloc.slice(fin + 3));
+  }
+  r.texte = r.texte.trim(); return r;
+}
+/* La réponse de l'agent, telle qu'elle est gardée. */
+function tourRecu(texte, coupe, seance) {
+  const p = separer(texte), qcm = p.qcm == null ? null : qcmDuBloc(p.qcm, seance);
+  return { role: 'assistant', content: (p.texte || (qcm ? 'Voici ton QCM.' : p.actions ? 'Voici ma proposition.' : '…')).slice(0, 12000), ...(p.actions ? { actions: p.actions, etat: 'attente' } : {}), ...(qcm ? { qcm } : p.qcm == null ? {} : { qcmRate: true }), ...(coupe ? { coupe: true } : {}) };
+}
+
+function peutEnvoyer(cle) {
+  if (fil(cle).enCours) { toast('Ton agent répond encore.'); return false; }
+  if ((joints[cle] || []).some(x => !x.pret)) { toast('Ta photo se prépare, encore un instant.'); return false; }
+  return magasin.peutEcrire();
+}
+/* « reprises » : les photos d'un message que l'on renvoie. Sinon, celles qui attendent au-dessus du champ. */
+async function envoyer(cle, message, reprises) {
   const f = fil(cle); message = message.trim();
-  if (!message || f.enCours || !magasin.peutEcrire()) return;
-  ecrireTours(cle, [...tours(cle), { role: 'user', content: message.slice(0, 12000) }]);
+  if (!(message || reprises?.length || joints[cle]?.length) || !peutEnvoyer(cle)) return;
+  const photos = reprises || prendreJoints(cle), s = cle.startsWith('s-') ? S.seances.get(cle.slice(2)) : null;
+  ecrireTours(cle, [...tours(cle), { role: 'user', content: message.slice(0, 12000), ...(photos.length ? { photos } : {}) }]);
   f.enCours = new AbortController(); f.partiel = ''; f.erreur = ''; peindreFil(cle, true);
   try {
-    const s = cle.startsWith('s-') ? S.seances.get(cle.slice(2)) : null;
     const libres = creneaux(auj(), plus(auj(), 14)).slice(0, 45).map(c => `${c.date} ${JOURS[jour(c.date).getDay()]} ${c.debut} (${c.duree} min)`).join('\n');
-    const recents = tours(cle).slice(-16), question = recents.filter(t => t.role === 'user').slice(-2).map(t => t.content).join(' ');
+    const recents = tours(cle).slice(-16), { images, legende } = await photosPourAgent(recents), question = recents.filter(t => t.role === 'user').slice(-2).map(t => t.content).join(' ');
     const cours = await extraits(`${question} ${s ? `${s.sujet || ''} ${s.objectif || ''}` : ''}`, { matiere: s?.matiere });
-    const intro = `${identite()}\n${etatEtudes()}\n\nCRÉNEAUX LIBRES (14 jours)\n${libres || '(aucun)'}\n${s ? `\nSÉANCE EN COURS : ${nomMatiere(s.matiere)}, sujet « ${s.sujet || '-'} », objectif « ${s.objectif || '-'} ». Aide l'étudiant à avancer sur cet objectif.\nNotes de séance : ${(s.notes || '-').slice(0, 4000)}\n` : ''}\nEXTRAITS DES COURS\n${cours || '(aucun cours importé)'}\n\n${FORMAT}\n\nLa conversation commence ici.`;
-    const r = await demander([{ role: 'user', content: intro }, ...recents.map(({ role, content }) => ({ role, content }))], {
-      signal: f.enCours.signal, onText: ({ text }) => { f.partiel = text; peindreFil(cle, true); }
+    const intro = `${identite()}\n${etatEtudes()}\n\nCRÉNEAUX LIBRES (14 jours)\n${libres || '(aucun)'}\n${s ? `\nSÉANCE EN COURS : ${nomMatiere(s.matiere)}, sujet « ${s.sujet || '-'} », objectif « ${s.objectif || '-'} ». Aide l'étudiant à avancer sur cet objectif.\nNotes de séance : ${(s.notes || '-').slice(0, 4000)}\n` : ''}\nEXTRAITS DES COURS\n${cours || '(aucun cours importé)'}\n\n${FORMAT}\n${CONSIGNE_QCM}\n${images.length ? CONSIGNE_PHOTOS(images.length) : ''}\nLa conversation commence ici.`;
+    const r = await demander([{ role: 'user', content: intro }, ...recents.map(t => ({ role: t.role, content: t.role === 'user' ? legende(t) + (t.content || '(aucun message avec cette photo)') : t.content + (t.qcm ? resumeQcm(t.qcm) : '') }))], {
+      signal: f.enCours.signal, ...(images.length ? { images } : {}), onText: ({ text }) => { f.partiel = text; peindreFil(cle, true); }
     });
-    const p = separer(r.text);
-    ecrireTours(cle, [...tours(cle), { role: 'assistant', content: (p.texte || 'Voici ma proposition.').slice(0, 12000), ...(p.actions ? { actions: p.actions, etat: 'attente' } : {}), ...(r.truncated ? { coupe: true } : {}) }]);
+    ecrireTours(cle, [...tours(cle), tourRecu(r.text, r.truncated, s)]);
   } catch (e) {
-    if (e?.text) ecrireTours(cle, [...tours(cle), { role: 'assistant', content: separer(e.text).texte.slice(0, 12000) || '…', coupe: true }]);
+    if (e?.text) ecrireTours(cle, [...tours(cle), tourRecu(e.text, true, s)]);
     if (e?.code !== 'cancelled') f.erreur = messageIA(e);
   }
   f.enCours = null; f.partiel = ''; peindreFil(cle, true);

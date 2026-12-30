@@ -11,6 +11,8 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 - [Ton énergie et les journées difficiles](#ton-énergie-et-les-journées-difficiles)
 - [Pibble](#pibble)
 - [Parler au lieu d'écrire](#parler-au-lieu-décrire)
+- [Envoyer des photos](#envoyer-des-photos)
+- [Faire un QCM avec ton agent](#faire-un-qcm-avec-ton-agent)
 - [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
 - [Les cartes](#les-cartes)
@@ -21,7 +23,7 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 
 ## La première fois
 
-1. **Importe ton agent et tes cours.** Sur l'accueil, touche **Importer**, puis choisis tes fichiers (PDF, Word `.docx`, texte, Markdown ou JSON) ou colle les consignes de ton agent.
+1. **Importe ton agent et tes cours.** Sur l'accueil, touche **Importer**, puis choisis tes fichiers (PDF, Word `.docx`, texte, Markdown, JSON ou photos de tes notes) ou colle les consignes de ton agent.
 2. **Ajoute tes examens.** Dans **Matières**, indique la date, les sujets, la difficulté et les heures visées. Si tu as importé tes plans de cours, **Trouver mes examens** remplit cela pour toi.
 3. **Règle tes disponibilités.** Dans **Planning → Disponibilités**, indique tes heures par jour, la durée d'une séance, les pauses et le maximum quotidien.
 4. **Crée ton planning.** Touche **Préparer mon planning**, puis **Demander à l'agent** ou **Répartir sans l'agent**. Tu décoches ce que tu ne veux pas ; rien ne change avant ta validation.
@@ -63,7 +65,7 @@ Sur l'écran **Aujourd'hui**, indique **Ton énergie aujourd'hui**. C'est facult
 
 Pibble est un chiot bouledogue français blanc. Il se présente sur l'accueil après l'ajout de ta première matière, et n'apparaît ensuite que si tu le gardes. Touche-le pour ouvrir **son coin** : tu peux le caresser, lui lancer la balle et lui offrir à manger.
 
-**Les sousous.** Une minute d'étude rapporte un sousou. Une leçon terminée en ajoute 10, un parcours fini 10 et une erreur corrigée 5. Tu les dépenses dans son menu, des croquettes à la tarte à la citrouille. Quand il a bien mangé, il attend un peu avant d'avoir de nouveau faim. Il ne tombe jamais malade et ne t'en veut jamais : tu peux t'absenter sans rien perdre.
+**Les sousous.** Une minute d'étude rapporte un sousou. Une leçon terminée en ajoute 10, un parcours fini 10, un QCM fait avec ton agent 5 et une erreur corrigée 5. Tu les dépenses dans son menu, des croquettes à la tarte à la citrouille. Quand il a bien mangé, il attend un peu avant d'avoir de nouveau faim. Il ne tombe jamais malade et ne t'en veut jamais : tu peux t'absenter sans rien perdre.
 
 Il a cinq rôles, que tu actives séparément :
 
@@ -84,6 +86,35 @@ La dictée dépend de l'endroit où tu ouvres l'application :
 - **Dans l'app Claude sur iPad**, le bouton ouvre le clavier : touche son micro, puis parle.
 - **Dans Safari, sur claude.ai**, l'application demande l'accès au micro la première fois. Si Safari le refuse, elle te propose le micro du clavier.
 - **Sur ordinateur**, dans Chrome, Edge ou l'app Claude, la dictée de Claude s'en charge.
+
+## Envoyer des photos
+
+Dans la discussion avec ton agent, touche l'**appareil photo** à gauche du champ, puis prends une photo ou choisis-en dans ta photothèque. Tu peux aussi coller une image ou la glisser dans la discussion.
+
+Une fois la photo jointe, écris ta question ou touche un raccourci :
+
+- **Expliquer** : un schéma, un énoncé, une page de cours.
+- **Faire un QCM** : des questions tirées de ta page.
+- **Corriger mon travail** : ce qui est juste, ce qui est faux et pourquoi.
+
+**Pour garder tes notes manuscrites comme cours**, touche **Importer** et choisis les photos de tes pages, dans l'ordre. Ton agent les recopie en texte, en un seul cours que ses réponses et tes leçons pourront utiliser. Relis-le : une écriture difficile peut être mal lue. Tu peux aussi toucher une photo déjà envoyée, puis **Ajouter à mes cours**.
+
+- Tu peux joindre jusqu'à 4 photos par message. Prends-les de près, bien à plat et en pleine lumière.
+- Le lieu et les autres informations cachées dans la photo sont retirés avant l'envoi.
+- L'agent revoit les photos des derniers messages. Pour une photo plus ancienne, renvoie-la.
+- **Nouvelle discussion** supprime aussi les photos. Elles ne sont pas incluses dans la copie de sauvegarde.
+
+La première fois, Claude te redemande ton accord, car l'application peut maintenant lui envoyer des images. Si l'appareil photo n'apparaît pas, l'endroit où tu as ouvert l'application n'accepte pas les images.
+
+## Faire un QCM avec ton agent
+
+Touche **Faire un QCM** au-dessus du champ, puis choisis la matière, le sujet, le nombre de questions et le niveau. Ou demande-le avec tes mots : « Interroge-moi en 10 questions sur la membrane ».
+
+1. Les questions s'affichent une par une dans la discussion. Touche ta réponse : tu vois tout de suite si elle est juste, et pourquoi.
+2. À la fin, tu as ton score et les questions ratées. **Expliquer mes erreurs** les reprend avec ton agent, qui connaît tes réponses.
+3. **Garder dans mes cartes** ajoute les questions à tes cartes, à revoir dès le lendemain.
+
+Tes erreurs rejoignent ton carnet quand le QCM porte sur une de tes matières. Tu peux t'arrêter au milieu : le QCM reprend à la même question. Ça marche aussi pendant une séance, dans l'onglet **Ton agent**.
 
 ## Les leçons
 
@@ -121,7 +152,7 @@ Une carte **acquise** revient après 1, 3, 7, 14, puis 30 jours, et en principe 
 
 ## Le carnet d'erreurs
 
-Ouvre-le depuis **Cartes → Carnet d'erreurs**. Il se remplit tout seul quand tu rates une carte, une question ouverte ou une étape de leçon.
+Ouvre-le depuis **Cartes → Carnet d'erreurs**. Il se remplit tout seul quand tu rates une carte, une question ouverte, une étape de leçon ou une question de QCM dans la discussion.
 
 - **Tes erreurs sont groupées par cause** : notion pas comprise, confusion, trou de mémoire, méthode, réponse incomplète ou question mal lue. Touche une erreur pour changer la cause ; ton choix passe avant celui de l'agent.
 - **Reprendre** te repose chaque erreur sous une autre forme, 8 à la fois au maximum. Si l'agent ne répond pas, tu retrouves tes questions d'origine.
@@ -150,7 +181,8 @@ Tu peux aussi lui demander de modifier ton planning, par exemple : « Ajoute deu
 ## À savoir
 
 - **Tes données** restent dans ton espace Claude et te suivent d'un appareil à l'autre. **Télécharger une copie**, dans **Agent → Personnaliser**, en garde une sauvegarde.
-- **Les documents scannés et les photos** ne sont pas encore lus.
+- **Un PDF scanné** ne contient pas de texte : importe plutôt des photos ou des captures de ses pages.
+- **La discussion** garde les 40 derniers messages. Les plus anciens s'effacent, avec leurs photos.
 - **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide, correction, reprise d'erreurs ou avis en ajoute une petite.
 - **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
 - **Le mode sombre** (« soir d'automne ») se règle en bas du menu de gauche. L'application s'ouvre claire tant que tu ne l'as pas choisi.
