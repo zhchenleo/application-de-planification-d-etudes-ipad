@@ -12,18 +12,19 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     onSnapshot: f => { const s = { c, f }; subs.push(s); setTimeout(() => f(snapCol(c)), 40); return () => {}; } }; } };
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const texteDe = i => typeof i === 'string' ? i : i.map(t => t.content).join('\n');
+  window.__options = [];
   const sample = async (i, o = {}) => {
-    window.__appels.push(texteDe(i)); await pause(60);
+    window.__options.push({ model: o.model, modelTier: o.modelTier }); window.__appels.push(texteDe(i)); await pause(60);
     if (window.__mode === 'limite') throw { code: 'rate_limited', message: 'x' };
     if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
     const d = new Date(); d.setDate(d.getDate() + 1); const j = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const mat = texteDe(i).match(/^(\w+) \| Biologie/m)?.[1];
     const t = `Je te propose **deux séances** <img src=x onerror="window.__xss=1">.\n\n- Membrane\n- Krebs\n\n\`\`\`proposition\n{"actions":[{"op":"ajouter","date":"${j}","debut":"07:00","duree":45,"matiere":"${mat}","sujet":"Membrane","objectif":"Schéma <b>commenté</b>"},{"op":"ajouter","date":"2020-01-01","debut":"07:00","duree":45,"matiere":"${mat}"},{"op":"supprimer","id":"inconnu"}]}\n\`\`\``;
     for (let n = 30; n < t.length + 30; n += 60) { o.onText?.({ text: t.slice(0, n), delta: '' }); await pause(15); }
-    return { text: t, truncated: false };
+    return { text: t, truncated: false, ...(window.__mode === 'autreModele' ? {} : { modelApplied: o.model }) };
   };
   sample.json = async (i, o = {}) => {
-    const p = texteDe(i); window.__appels.push(p); await pause(80);
+    const p = texteDe(i); window.__options.push({ model: o.model, modelTier: o.modelTier }); window.__appels.push(p); await pause(80);
     if (window.__mode === 'limite') throw { code: 'rate_limited', message: 'x' };
     if (window.__mode === 'lent') await new Promise((_, ko) => o.signal.addEventListener('abort', () => ko({ code: 'cancelled' })));
     if (p.includes('dresse la liste des matières')) { const d = new Date(); d.setDate(d.getDate() + 12); return [{ nom: 'Biologie cellulaire', examDate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, examHeure: '9:00', lieu: 'B-204', sujets: ['Membrane', 'Respiration', 'Cycle cellulaire'] }, { nom: 'Philosophie', examDate: '', examHeure: '', lieu: '', sujets: ['Éthique'] }]; }

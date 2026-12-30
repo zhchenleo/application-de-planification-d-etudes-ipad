@@ -1,6 +1,8 @@
 'use strict';
 /* L'agent : import des consignes et des cours, contexte envoyé à Claude, discussion, propositions. */
 
+/* Modèle demandé pour toutes les tâches de l'agent. S'il n'est pas disponible, Claude répond avec le palier « complex », le plus capable. */
+const MODELE = { id: 'claude-opus-5-6', nom: 'Opus 5.6', palier: 'complex' };
 const ia = { fn: undefined };           // undefined : en attente, null : indisponible
 const MESSAGES_IA = {
   not_granted: "L'accès à Claude n'a pas été autorisé. Recharge l'application pour l'autoriser.",
@@ -18,7 +20,18 @@ const messageIA = e => MESSAGES_IA[e?.code] || "La connexion à l'agent a été 
 async function demander(entree, { json = false, ...opts } = {}) {
   if (ia.fn === undefined && window.claude?.use) ia.fn = await claude.use('sample').catch(() => null);
   if (!ia.fn) throw { code: 'absent' };
-  return json ? ia.fn.json(entree, { cache: false, ...opts }) : ia.fn(entree, { cache: false, ...opts });
+  const o = { cache: false, model: MODELE.id, modelTier: MODELE.palier, ...opts };
+  if (json) return ia.fn.json(entree, o);
+  const r = await ia.fn(entree, o);      // seule la discussion indique quel modèle a répondu
+  memoire.ecrire('modele', { demande: MODELE.id, ok: r.modelApplied === MODELE.id });
+  const z = $('[data-modele]'); if (z) { z.textContent = texteModele(); typo(z); }
+  return r;
+}
+function texteModele() {
+  const m = memoire.lire('modele');
+  return m?.demande !== MODELE.id ? 'Envoie un message à ton agent pour vérifier que ce modèle répond.'
+    : m.ok ? `${MODELE.nom} a bien répondu à ton dernier message.`
+    : `${MODELE.nom} n'était pas disponible pour ton dernier message : un autre modèle de Claude a pu répondre.`;
 }
 
 /* ---------- Lecture des fichiers ---------- */
