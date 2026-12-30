@@ -9,6 +9,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const borne = (n, a, b) => Math.min(b, Math.max(a, n));
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
+const attendre = (f, ms) => { let t, arg; const g = (...a) => { arg = a; clearTimeout(t); t = setTimeout(() => { t = null; f(...arg); }, ms); }; g.flush = () => { if (t) { clearTimeout(t); t = null; f(...arg); } }; return g; };
 
 /* ---------- Dates : toujours locales, au format AAAA-MM-JJ ---------- */
 const p2 = n => String(n).padStart(2, '0');
@@ -46,7 +47,7 @@ const memoire = {
 };
 
 /* ---------- Magasin ---------- */
-const COLLECTIONS = ['matieres', 'seances', 'lecons', 'cartes', 'series', 'documents', 'reglages', 'chats'];
+const COLLECTIONS = ['matieres', 'seances', 'lecons', 'cartes', 'erreurs', 'series', 'documents', 'reglages', 'chats'];
 const S = Object.fromEntries(COLLECTIONS.map(c => [c, new Map()]));
 
 const magasin = {

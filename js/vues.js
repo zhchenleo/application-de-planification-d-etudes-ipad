@@ -9,6 +9,7 @@ const TRACES = {
   plus: '<path d="M12 5v14M5 12h14"/>', gauche: '<path d="M14.500 6l-6 6 6 6"/>', droite: '<path d="M9.500 6l6 6-6 6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>', importer: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   lire: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', pause: '<path d="M8.500 6v12M15.500 6v12" stroke-width="3"/>', coche: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', suppr: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>',
   envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>', refaire: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500V8.500h4"/>', panneau: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M14 5v14"/>', crayon: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', son: '<path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/>', muet: '<path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/>',
+  monte: '<path d="M7 17L17 7M9 7h8v8"/>', descend: '<path d="M7 7l10 10M17 9v8H9"/>',
   soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
@@ -95,14 +96,14 @@ function vueJour() {
   const aVenir = seances().some(s => s.date >= auj() && etatDe(s) === 'prevue');
   return `<header class="bande"><div class="tete"><div><h1>${p ? `${esc(p.nom)}, ${dansJours(reste)}` : 'Aucun examen à venir'}</h1>
       <p>${p ? `Examen le ${esc(fDate(p.examDate))}${p.examHeure ? ` à ${p.examHeure}` : ''}${p.lieu ? `, ${esc(p.lieu)}` : ''}` : 'Ajoute une date d’examen pour bâtir ton planning.'}</p></div>
-      <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div></dl></div>${ligneSession()}</header>
+      <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div>${bouton('semaineBilan', 'Voir ma semaine', { c: 'fantom', d: { l: lundi(auj()) } })}</dl></div>${ligneSession()}</header>
   <section class="page">${incomplet ? blocDepart() : ''}${blocParcours()}
     <div class="deux"><div><div class="titre"><h2>Aujourd'hui</h2><span>${esc(fDate(auj()))}</span>${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: auj() }, k: 'N', title: 'Nouvelle séance (N)' })}</div>
       ${formAjoutRapide()}
       ${ds.length ? ds.map(s => carteSeance(s)).join('') : `<div class="vide"><p>${aVenir ? "Rien de prévu aujourd'hui." : 'Ton planning est vide.'}</p>${aVenir ? `${bouton('ouvrir', 'Ajouter une séance', { i: 'plus', d: { n: 'seance', date: auj() } })}${bouton('aller', 'Voir le planning', { d: { v: 'planning' } })}` : bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}</div>`}
       ${suivante ? `<h3 class="ensuite">Ensuite</h3>${carteSeance(suivante, true)}` : ''}</div>
     <aside>
-      ${ratees.length ? `<div class="bloc"><h3>${pluriel(ratees.length, 'séance manquée', 'séances manquées')}</h3><p>Replace-${ratees.length > 1 ? 'les' : 'la'} dans tes prochains créneaux libres.</p>${bouton('replacer', 'Replanifier', { c: 'plein' })}</div>` : ''}
+      ${rappelBilan()}${ratees.length ? `<div class="bloc"><h3>${pluriel(ratees.length, 'séance manquée', 'séances manquées')}</h3><p>Replace-${ratees.length > 1 ? 'les' : 'la'} dans tes prochains créneaux libres.</p>${bouton('replacer', 'Replanifier', { c: 'plein' })}</div>` : ''}
       ${pc.some(e => e.type === 'cartes' && etatEtape(e) === 'a_faire') ? '' : `<div class="bloc"><h3>${dues ? pluriel(dues, 'carte à revoir', 'cartes à revoir') : 'Aucune carte à revoir'}</h3><p>${dues ? 'Quelques minutes suffisent.' : S.cartes.size ? 'Reviens demain.' : 'Ton agent peut en créer depuis tes cours.'}</p>${dues ? bouton('reviser', 'Réviser', { c: 'plein' }) : bouton('ouvrir', 'Créer des cartes', { d: { n: 'generer' } })}</div>`}
       <div class="bloc"><h3>Demander à ${esc(agent().nom)}</h3><div class="pistes">${PISTES.map(q => `<button type="button" data-a="piste" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>
     </aside></div></section>`;

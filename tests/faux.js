@@ -22,6 +22,7 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     if (texteDe(i).includes('leçon guidée')) return window.__lecon(texteDe(i), o);
     if (/NOTION : nom de la notion/.test(texteDe(i))) return { text: 'NOTION : Gradient\n\nUne différence de **quantité** <img src=x onerror="window.__xss=1">', truncated: false, modelApplied: o.model };
     if (/mots courants|nouvel exemple/.test(texteDe(i))) { o.onText?.({ text: 'Imagine une', delta: '' }); await pause(30); return { text: 'Imagine une **porte** <img src=x onerror="window.__xss=1">.', truncated: false, modelApplied: o.model }; }
+    if (/le mot de fin de semaine/.test(texteDe(i))) { o.onText?.({ text: '**Ce qui avance** : Krebs', delta: '' }); await pause(250); if (o.signal?.aborted) throw { code: 'cancelled' }; return { text: '**Ce qui avance** : Krebs <img src=x onerror="window.__xss=1">.\n\n**Pour la suite** : une leçon.', truncated: false, modelApplied: o.model }; }
     const mat = texteDe(i).match(/^(\w+) \| Biologie/m)?.[1];
     const t = `Je te propose **deux séances** <img src=x onerror="window.__xss=1">.\n\n- Membrane\n- Krebs\n\n\`\`\`proposition\n{"actions":[{"op":"ajouter","date":"${j}","debut":"07:00","duree":45,"matiere":"${mat}","sujet":"Membrane","objectif":"Schéma <b>commenté</b>"},{"op":"ajouter","date":"2020-01-01","debut":"07:00","duree":45,"matiere":"${mat}"},{"op":"supprimer","id":"inconnu"}]}\n\`\`\``;
     for (let n = 30; n < t.length + 30; n += 60) { o.onText?.({ text: t.slice(0, n), delta: '' }); await pause(15); }
@@ -51,7 +52,9 @@ window.__appels = []; window.__telecharges = []; window.__mode = 'ok';
     if (p.includes('dans un schéma simple')) return window.__schema || { forme: 'suite', titre: 'Suite', blocs: [{ nom: 'A <img src=x onerror="window.__xss=1">', detail: 'a', lien: 'donne' }, { nom: 'B', detail: 'b' }] };
     if (p.includes("a compris l'idée de cette étape")) return { verdict: p.includes('<<<\nbonne') ? 'acquis' : 'difficile', retour: 'Retour <img src=x onerror="window.__xss=1">', manque: ['La cause'] };
     if (p.includes("il n'a pas encore compris")) return { texte: 'Autre angle', question: { type: 'qcm', q: 'Nouvelle question', choix: ['Oui', 'Non'], bonne: 0, explication: 'Voilà.' } };
-    if (p.includes('corrige cette réponse')) return { verdict: 'difficile', reussi: ['Le gradient <img src=x onerror="window.__xss=1">'], manque: ["Le rôle de l'ATP"], conseil: 'Ajoute un exemple.' };
+    if (p.includes('corrige cette réponse')) return { verdict: 'difficile', reussi: ['Le gradient <img src=x onerror="window.__xss=1">'], manque: ["Le rôle de l'ATP"], conseil: 'Ajoute un exemple.', cause: 'methode' };
+    /* Reprises : causes et questions, avec un genre illisible, une cause inconnue et un numéro hors liste. */
+    if (p.includes('prépare la reprise de ces')) return [...p.matchAll(/^ERREUR (\d+)\./gm)].map(m => ({ n: +m[1], cause: +m[1] === 2 ? 'inventée' : 'confusion', pourquoi: 'Tu as pris <img src=x onerror="window.__xss=1"> pour autre chose.', attendu: 'La bonne idée.', questions: [+m[1] === 2 ? { type: 'qcm', q: 'Abîmée', choix: ['seul'], bonne: 4 } : { type: 'qcm', q: 'Autre angle ' + m[1] + ' <b>?</b>', choix: ['Juste', 'Faux 1', 'Faux 2', 'Faux 3'], bonne: 0, explication: 'Parce que.' }, { type: 'ouverte', q: 'Explique autrement ' + m[1], attendu: 'Attendu ' + m[1] }] })).concat({ n: 99, cause: 'oubli', questions: [] });
     throw { code: 'invalid_json' };
   };
   sample.limits = async () => ({});

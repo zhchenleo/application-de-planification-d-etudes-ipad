@@ -137,6 +137,8 @@ function etatEtudes() {
   const dures = [...S.cartes.values()].filter(c => c.ratees > 0).sort((a, b) => b.ratees - a.ratees).slice(0, 8);
   const lus = lecons().filter(x => x.etapes.length).slice(0, 10);
   if (lus.length) l.push('\nLEÇONS SUIVIES DANS L’APPLICATION', ...lus.map(x => { const r = x.etapes.filter(e => e.etat === 'a_revoir').map(e => e.titre); return `- ${nomMatiere(x.matiere)} : ${x.sujet} (${x.etat === 'terminee' ? 'terminée' : 'en cours'})${r.length ? ` ; à revoir : ${r.join(', ')}` : ''}`; }));
+  const er = erreursActives().slice(0, 12);
+  if (er.length) l.push('\nCARNET D’ERREURS (erreurs en cours, avec leur cause)', ...er.map(e => `- ${nomMatiere(e.matiere)}${e.sujet ? `, ${e.sujet}` : ''} : ${e.q.slice(0, 160)}${e.donne ? ` ; il a répondu : ${e.donne.slice(0, 120)}` : ''}${e.cause ? ` ; cause : ${CAUSES[e.cause]?.nom.toLowerCase()}` : ''}`));
   if (dures.length) l.push('\nCARTES SOUVENT RATÉES', ...dures.map(c => `- ${nomMatiere(c.matiere)} : ${c.q.slice(0, 120)} (${c.ratees} fois)`));
   return l.join('\n');
 }

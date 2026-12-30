@@ -1,6 +1,6 @@
 # Pibble study
 
-**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
+**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision, carnet d'erreurs, bilan de la semaine et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
 
 # Guide d'utilisation
 
@@ -11,6 +11,8 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 - [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
 - [Les cartes](#les-cartes)
+- [Le carnet d'erreurs](#le-carnet-derreurs)
+- [Le bilan de la semaine](#le-bilan-de-la-semaine)
 - [Ton agent](#ton-agent)
 - [À savoir](#à-savoir)
 
@@ -27,7 +29,7 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 
 Tout part de l'écran **Aujourd'hui**.
 
-**Ton parcours du jour** te dit par quoi commencer : tes cartes à revoir, puis une leçon, puis un exercice. Il est choisi selon tes séances du jour, la date de tes examens et tes points faibles. Touche **Commencer** : chaque étape terminée te propose la suivante. **Remplacer** change une étape, **Passer** la saute, et tu peux t'arrêter puis reprendre plus tard.
+**Ton parcours du jour** te dit par quoi commencer : tes erreurs à reprendre, tes cartes à revoir, puis une leçon et un exercice. Il est choisi selon tes séances du jour, la date de tes examens et tes points faibles. Touche **Commencer** : chaque étape terminée te propose la suivante. **Remplacer** change une étape, **Passer** la saute, et tu peux t'arrêter puis reprendre plus tard.
 
 En dessous, tes séances :
 
@@ -55,7 +57,7 @@ Choisis un rythme (25/5, 50/10, 90/15 ou libre), puis touche **Démarrer**. À c
 
 - **Étapes** : un plan de séance à cocher.
 - **Leçon** : la leçon guidée sur le sujet de la séance.
-- **Se tester** : tes cartes à revoir, ou 5 nouvelles sur le sujet.
+- **Se tester** : tes cartes à revoir, tes erreurs dans la matière, ou 5 nouvelles cartes sur le sujet.
 - **Notes** : elles s'enregistrent toutes seules.
 - **Ton agent** : pour poser une question sur le sujet en cours.
 
@@ -72,6 +74,28 @@ Le bouton en haut à droite masque ce panneau pour ne garder que le minuteur et 
 
 Une carte **acquise** revient après 1, 3, 7, 14, puis 30 jours, et en principe au plus tard la veille de l'examen. Une carte **difficile** ou **à revoir** revient le lendemain.
 
+## Le carnet d'erreurs
+
+Ouvre-le depuis **Cartes → Carnet d'erreurs**. Il se remplit tout seul quand tu rates une carte, une question ouverte ou une étape de leçon.
+
+- **Tes erreurs sont groupées par cause** : notion pas comprise, confusion, trou de mémoire, méthode, réponse incomplète ou question mal lue. Touche une erreur pour changer la cause ; ton choix passe avant celui de l'agent.
+- **Reprendre** te repose chaque erreur sous une autre forme, 8 à la fois au maximum. Si l'agent ne répond pas, tu retrouves tes questions d'origine.
+- **Une erreur est corrigée après deux réussites, à des jours différents.** Les deux traits à droite montrent où tu en es. Une erreur ratée de nouveau revient le lendemain.
+- **Ajouter une erreur** note une erreur faite sur papier. La bonne réponse est facultative : ton agent peut la retrouver.
+
+Une fois l'examen passé, les erreurs de la matière ne te sont plus demandées.
+
+## Le bilan de la semaine
+
+Ouvre-le avec **Voir ma semaine**, en haut de l'écran **Aujourd'hui**. Le dimanche et le lundi, un rappel t'indique qu'il est prêt.
+
+- **Ta priorité** : un seul sujet, avec de quoi commencer tout de suite ou réserver une séance.
+- **Progrès par matière** : ton temps, tes réponses justes et les sujets dont le niveau a changé.
+- **Encore fragile** : les sujets à travailler ensuite.
+- **L'avis de ton agent**, si tu le demandes : ce qui avance, ce qui coince et la suite, en quelques lignes.
+
+Les flèches ouvrent les semaines précédentes. Le suivi des réponses et des niveaux commence avec cette version : les semaines d'avant montrent surtout ton temps d'étude.
+
 ## Ton agent
 
 Dans **Agent → Personnaliser**, tu règles son nom, ses consignes, son ton et la longueur de ses réponses. L'option **Me faire chercher avant de donner la réponse** l'empêche de tout te donner d'emblée. Dans **Cours**, tu choisis les documents qu'il peut utiliser.
@@ -82,6 +106,6 @@ Tu peux aussi lui demander de modifier ton planning, par exemple : « Ajoute deu
 
 - **Tes données** restent dans ton espace Claude et te suivent d'un appareil à l'autre. **Télécharger une copie**, dans **Agent → Personnaliser**, en garde une sauvegarde.
 - **Les documents scannés et les photos** ne sont pas encore lus.
-- **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide ou correction en ajoute une petite.
+- **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide, correction, reprise d'erreurs ou avis en ajoute une petite.
 - **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
 - **Le mode sombre** se règle en bas du menu de gauche.

@@ -102,9 +102,9 @@ function peindrePanneau() {
   }
   if (ui.panneau === 'lecon') { z.innerHTML = panneauLecon(s); peindreLecon(); }
   if (ui.panneau === 'tester') {
-    const d = cartesDues(c => c.matiere === s.matiere);
+    const d = cartesDues(c => c.matiere === s.matiere), er = erreursDues(s.matiere).length;
     z.innerHTML = quiz?.lieu === 'seance' ? '<div data-quiz></div>' : ui.attente === 'cartes' ? attente('Ton agent écrit tes cartes')
-      : `<div class="vide"><p>${d.length ? `${pluriel(d.length, 'carte', 'cartes')} de ${esc(nomMatiere(s.matiere))} à revoir maintenant.` : 'Aucune carte à revoir pour cette matière.'}</p>${d.length ? bouton('quizSeance', `Réviser (${d.length})`, { c: 'plein' }) : ''}</div>
+      : `<div class="vide"><p>${d.length ? `${pluriel(d.length, 'carte', 'cartes')} de ${esc(nomMatiere(s.matiere))} à revoir maintenant.` : 'Aucune carte à revoir pour cette matière.'}</p>${d.length ? bouton('quizSeance', `Réviser (${d.length})`, { c: 'plein' }) : ''}${er ? bouton('reprendreErreurs', `Reprendre ${er > 1 ? `mes ${er} erreurs` : 'mon erreur'}`, { d: { m: s.matiere, lieu: 'seance' } }) : ''}</div>
         <div class="creer-seance"><h3>Créer 5 cartes sur ce sujet</h3><div class="seg" role="group" aria-label="Genre de cartes">${Object.entries(GENRES).map(([g, x]) => `<button type="button" data-a="genreSeance" data-g="${g}" aria-pressed="${ui.genreSeance === g}">${x.nom}</button>`).join('')}</div>${bouton('quizAgent', "Demander à l'agent", { c: d.length ? '' : 'plein' })}</div>`;
     peindreQuiz();
   }

@@ -23,7 +23,7 @@ const D = {
   },
   seance: {
     titre: a => a.id ? 'Modifier la séance' : 'Nouvelle séance',
-    corps: a => { const s = S.seances.get(a.id) || { date: a.date || auj(), debut: a.debut || prochaineHeure(a.date || auj()), duree: dispos().duree, matiere: matieres()[0]?.id }; return `
+    corps: a => { const s = S.seances.get(a.id) || { date: a.date || auj(), debut: a.debut || prochaineHeure(a.date || auj()), duree: dispos().duree, matiere: S.matieres.has(a.matiere) ? a.matiere : matieres()[0]?.id, sujet: a.sujet || '' }; return `
       ${matieres().length ? ch('Matière', `<select id="s-mat" name="matiere" data-c="majSujets">${optMatieres(s.matiere)}</select>`) : '<p class="note">Ajoute d’abord une matière pour y rattacher ta séance.</p>'}
       ${ch('Sujet', `<input id="s-sujet" name="sujet" list="s-liste" maxlength="120" value="${esc(s.sujet || '')}" autocomplete="off">`)}<div id="s-sujets">${listeSujets('s-liste', s.matiere)}</div>
       ${ch('Objectif', `<input id="s-obj" name="objectif" maxlength="240" value="${esc(s.objectif || '')}" placeholder="Refaire les exercices 4 à 9">`)}

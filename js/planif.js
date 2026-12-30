@@ -130,13 +130,15 @@ const prochaineTeinte = () => { const p = new Set(matieres().map(m => m.teinte))
 
 /* ---------- Répétition espacée (boîtes de Leitner) ---------- */
 const INTERVALLES = [1, 1, 3, 7, 14, 30];
+/* Date de la prochaine révision, au plus tard la veille de l'examen. */
+function echeance(matiere, jours) {
+  const due = plus(auj(), jours), ex = S.matieres.get(matiere)?.examDate;
+  return ex && ex > plus(auj(), 1) && due >= ex ? plus(ex, -1) : due;
+}
 function noterCarte(id, note) {
   const c = S.cartes.get(id); if (!c) return;
   const boite = note === 'acquis' ? Math.min(5, (c.boite || 0) + 1) : note === 'difficile' ? c.boite || 0 : 0;
-  let due = plus(auj(), note === 'acquis' ? INTERVALLES[boite] : 1);
-  const ex = S.matieres.get(c.matiere)?.examDate;
-  if (ex && ex > plus(auj(), 1) && due >= ex) due = plus(ex, -1);
-  magasin.modifier('cartes', id, { boite, due, vues: (c.vues || 0) + 1, ratees: (c.ratees || 0) + (note === 'revoir' ? 1 : 0) });
+  magasin.modifier('cartes', id, { boite, due: echeance(c.matiere, note === 'acquis' ? INTERVALLES[boite] : 1), vues: (c.vues || 0) + 1, ratees: (c.ratees || 0) + (note === 'revoir' ? 1 : 0) });
 }
 
 /* ---------- Export Calendrier (.ics), avec rappel 15 minutes avant ---------- */
