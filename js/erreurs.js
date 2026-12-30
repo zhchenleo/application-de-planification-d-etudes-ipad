@@ -94,7 +94,7 @@ Réponds uniquement par un tableau JSON, un objet par erreur :
 }
 /* Lance la reprise. Si l'agent ne répond pas, les questions d'origine servent quand même. */
 function reprendreErreurs({ matiere = '', lieu = 'cartes', etape, ids } = {}) {
-  const l = (ids ? ids.map(i => S.erreurs.get(i)).filter(Boolean) : erreursDues(matiere)).slice(0, PAR_REPRISE);
+  const l = (ids ? ids.map(i => S.erreurs.get(i)).filter(Boolean) : erreursDues(matiere)).slice(0, limiteErreurs());
   if (!l.length) return toast("Aucune erreur à reprendre aujourd'hui.");
   if (!magasin.peutEcrire()) return;
   const jouer = () => {

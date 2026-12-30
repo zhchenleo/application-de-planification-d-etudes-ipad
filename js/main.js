@@ -86,7 +86,7 @@ magasin.surChange = quoi => {
   requestAnimationFrame(() => { prevu = false; rendre(); if (ui.seance && !S.seances.has(ui.seance) && magasin.pret()) { ui.seance = null; rendreSeance(); } });
 };
 function aller(v) {
-  if (!VUES[v]) v = 'jour';
+  if (!VUES[v]) v = 'jour'; if (v === 'jour') cinq = 0;
   const change = v !== ui.vue; ui.vue = v; ui.editionSeance = null;
   if (change) { document.activeElement?.blur?.(); if (quiz?.lieu === 'cartes') { ctlCorrection?.abort(); quiz = null; } if (lc?.lieu === 'lecons') fermerLecon(); scrollTo(0, 0); }
   try { if (location.hash !== '#' + VUES[v][2]) history.replaceState(null, '', '#' + VUES[v][2]); } catch { /* cadre restreint */ }
@@ -96,9 +96,9 @@ const vueDuHash = () => Object.keys(VUES).find(k => '#' + VUES[k][2] === locatio
 
 /* ---------- Messages ---------- */
 const zToast = $('#toast'); let finToast;      // gardé en référence : il voyage entre la page et le dialogue ouvert
-function toast(texte, action, f) {
+function toast(texte, action, f, visuel = '') {
   const z = zToast; clearTimeout(finToast);
-  z.innerHTML = `<span>${esc(texte)}</span>${action ? `<button type="button" class="b lien">${esc(action)}</button>` : ''}`; typo(z);
+  z.innerHTML = `${visuel}<span>${esc(texte)}</span>${action ? `<button type="button" class="b lien">${esc(action)}</button>` : ''}`; typo(z);
   const cible = dlg && $('#dlg').open ? $('#dlg') : document.body; if (z.parentElement !== cible) cible.append(z);
   z.hidden = false; z.onclick = () => { z.hidden = true; };
   if (action) $('button', z).onclick = () => { z.hidden = true; f(); };
@@ -121,7 +121,7 @@ function fermer() { dlg = null; ctlAttente?.abort(); ctlAttente = null; const z 
 async function patienter(texte, travail) {
   const z = $('#dlg'), ctl = ctlAttente = new AbortController(), source = dlg;
   const valeurs = lireForm(); dlg = { nom: 'attente' }; z.className = '';
-  remplirDlg(`<div class="attente"><div class="charge"><i></i><i></i><i></i></div><p>${esc(texte)}…</p>${bouton('fermer', 'Annuler')}</div>`);
+  remplirDlg(`<div class="attente">${visuelAttente()}<p>${esc(texte)}…</p>${bouton('fermer', 'Annuler')}</div>`);
   try { await travail(ctl.signal); }
   catch (e) {
     if (e?.code === 'cancelled' || ctl.signal.aborted) return;
@@ -205,7 +205,7 @@ const A = {
   reprendreErreurs: d => reprendreErreurs({ matiere: d.m || '', lieu: d.lieu }), reprendreErreur: d => reprendreErreurs({ ids: [d.id] }), classerErreurs,
   basculerErreur(d) {
     const e = S.erreurs.get(d.id); if (!e) return; const fini = e.etat === 'corrigee';
-    if (magasin.modifier('erreurs', e.id, fini ? { etat: 'active', corrigee: '', reussites: 0, due: auj(), maj: Date.now() } : { etat: 'corrigee', corrigee: auj(), variantes: [], maj: Date.now() })) { fermer(); toast(fini ? 'De retour dans ton carnet.' : 'Erreur corrigée.', 'Annuler', () => magasin.ecrire('erreurs', e.id, e)); }
+    if (magasin.modifier('erreurs', e.id, fini ? { etat: 'active', corrigee: '', reussites: 0, due: auj(), maj: Date.now() } : { etat: 'corrigee', corrigee: auj(), variantes: [], maj: Date.now() })) { fermer(); toast(fini ? 'De retour dans ton carnet.' : 'Erreur corrigée.', 'Annuler', () => magasin.ecrire('erreurs', e.id, e), fini ? '' : pibble('feter', 'fete')); }
   },
   importerRatees() {
     const l = cartesRatees(), ids = l.map(c => 'c-' + c.id); if (!l.every(c => capterCarte(c, 'revoir', '', ''))) return;
@@ -214,6 +214,9 @@ const A = {
   },
   semaineBilan(d) { ui.semaineBilan = d.l; if (magasin.mode !== 'demo' && d.l === semaineRappel()) memoire.ecrire('bilan-vu', d.l); aller('bilan'); },
   demanderAvis: d => demanderAvis(d.l), annulerAvis() { avis?.ctl?.abort(); if (avis) Object.assign(avis, { ctl: null, flux: '' }); peindreAvis(); },
+  /* Pibble et énergie du jour */
+  garderPibble() { if (reglerPibble(true)) toast('Pibble est avec toi. Touche-le pour le régler.', '', null, dessinPibble('fete')); }, masquerPibble: () => reglerPibble(false),
+  reglerEnergie: d => reglerEnergie(d.v), cinqMinutes,
   /* parcours du jour */
   parcours: () => { quiz = null; lancerEtape(prochaineEtape()); },
   passerEtape(d) { if (majEtapeP(d.id, { etat: 'passee' })) toast('Étape passée.', 'Annuler', () => majEtapeP(d.id, { etat: 'a_faire' })); },
@@ -322,6 +325,8 @@ function normaliserEntree(c, v, id) {
     o.maitrise = parJour(o.maitrise, y => Array.isArray(y) ? listeDe(y, s => estObjet(s) && texteDe(s.n)).map(s => ({ n: texteDe(s.n, 120), v: Math.round(nombreDe(s.v, 0, 5, 0)) })) : null);
   }
   if (c === 'reglages' && id === 'bilans') o.semaines = Object.fromEntries(Object.entries(estObjet(o.semaines) ? o.semaines : {}).filter(([j, a]) => dateValide(j) && estObjet(a) && texteDe(a.texte)).map(([j, a]) => [j, { texte: texteDe(a.texte), date: dateValide(a.date) ? a.date : '' }]));
+  if (c === 'reglages' && id === 'pibble') Object.assign(o, { actif: o.actif === true, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, o.roles?.[k] !== false])) });
+  if (c === 'reglages' && id === 'jour') { if (!dateValide(o.date)) return null; Object.assign(o, { energie: Object.hasOwn(ENERGIES, o.energie) ? o.energie : '', difficile: ['petite', 'repos'].includes(o.difficile) ? o.difficile : '', difficiles: listeDe(o.difficiles, dateValide) }); }
   if (c === 'reglages' && id === 'agent') for (const k of ['nom', 'consignes']) if (k in o) o[k] = texteDe(o[k], 60000);
   return o;
 }
@@ -378,6 +383,7 @@ const CHANGES = {
   compte() { const z = $('#compte-serie'); if (z) { z.textContent = texteCompte(serieDuForm(lireForm())); typo(z); } },
   genreCarte(e) { const v = lireForm(), a = { ...dlg.args, genre: e.value }; ouvrir('carte', a); remplirForm({ bonne: '0', ...v }); $(`#dlg [name=genre][value=${e.value}]`).focus(); },
   matLecon(e) { const v = lireForm(); ouvrir('lecon', { matiere: e.value }); remplirForm({ blocage: v.blocage, autre: v.autre }); $('#l-mat').focus(); },
+  modeDifficile(e) { ouvrir('difficile', { mode: e.value }); $(`#dlg [name=mode][value=${e.value}]`).focus(); },
   majEtapeP() { const v = lireForm(), type = v.type; ouvrir('etapeParcours', { ...dlg.args, type, matiere: v.matiere }); $(`#dlg [name=type][value=${type}]`).focus(); },
   carteLecon(e) { const i = +e.dataset.i; lc.cartesNon = lc.cartesNon.filter(x => x !== i); if (!e.checked) lc.cartesNon.push(i); }, maitriseLecon(e) { lc.maitrise = +e.value; }, sujetLecon(e) { lc.ajouterSujet = e.checked; },
   activerDoc: e => magasin.modifier('documents', e.dataset.id, { actif: e.checked }),
@@ -526,6 +532,7 @@ function chargerDemo() {
   magasin.mode = 'demo'; mn = null; for (const c of COLLECTIONS) S[c] = new Map();
   const M = [['bio', 'Biologie cellulaire', 9, '09:00', 'Salle B-204', 4, 24, ['Membrane et transport', 'Respiration cellulaire', 'Cycle cellulaire', 'Expression des gènes'], [4, 2, 3, 1]], ['stat', 'Statistiques', 14, '13:30', 'Gymnase', 5, 30, ['Probabilités conditionnelles', 'Lois usuelles', "Intervalles de confiance", "Tests d'hypothèse"], [3, 3, 1, 0]], ['hist', 'Histoire contemporaine', 17, '09:00', 'Amphi 3', 2, 14, ['Guerre froide', 'Décolonisation', 'Construction européenne'], [4, 3, 2]], ['chi', 'Chimie organique', 23, '14:00', 'Salle A-110', 4, 28, ['Nomenclature', 'Stéréochimie', 'Substitutions et éliminations', 'Spectroscopie'], [5, 2, 1, 0]]];
   M.forEach(([id, nom, j, h, lieu, diff, o, su, ma], i) => S.matieres.set(id, { id, nom, examDate: plus(auj(), j), examHeure: h, lieu, difficulte: diff, objectifH: o, teinte: i, maitrise: 0, sujets: su.map((n, k) => ({ nom: n, maitrise: ma[k] })) }));
+  S.reglages.set('pibble', { id: 'pibble', actif: true, roles: Object.fromEntries(Object.keys(ROLES).map(k => [k, true])) });
   S.reglages.set('dispos', { id: 'dispos', ...DISPOS_DEFAUT, jours: { ...DISPOS_DEFAUT.jours, 5: [['16:00', '19:00']] } });
   S.reglages.set('agent', { id: 'agent', ...AGENT_DEFAUT, nom: 'Mentor', consignes: "Tu es mon tuteur. Fais-moi d'abord rappeler ce que je sais, puis corrige. Termine chaque explication par une question d'examen possible." });
   const passees = [[-6, 'bio', 75], [-5, 'stat', 60], [-5, 'chi', 45], [-4, 'bio', 50], [-3, 'hist', 60], [-2, 'stat', 95], [-2, 'chi', 60], [-1, 'bio', 60]];

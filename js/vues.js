@@ -11,6 +11,7 @@ const TRACES = {
   envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/>', refaire: '<path d="M5 12a7 7 0 1 0 2.300-5.200M5 4.500V8.500h4"/>', panneau: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M14 5v14"/>', crayon: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', son: '<path d="M5 10v4h3l4 3.500v-11L8 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/>', muet: '<path d="M5 10v4h3l4 3.500v-11L8 10zM16 10l4 4M20 10l-4 4"/>',
   monte: '<path d="M7 17L17 7M9 7h8v8"/>', descend: '<path d="M7 7l10 10M17 9v8H9"/>',
   soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  nuage: '<path d="M7.500 18.500a4 4 0 0 1-.6-7.950 5.500 5.500 0 0 1 10.600-.9A4.450 4.450 0 0 1 17 18.500z"/>',
   lune: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${TRACES[n]}</svg>`;
@@ -97,7 +98,7 @@ function vueJour() {
   return `<header class="bande"><div class="tete"><div><h1>${p ? `${esc(p.nom)}, ${dansJours(reste)}` : 'Aucun examen à venir'}</h1>
       <p>${p ? `Examen le ${esc(fDate(p.examDate))}${p.examHeure ? ` à ${p.examHeure}` : ''}${p.lieu ? `, ${esc(p.lieu)}` : ''}` : 'Ajoute une date d’examen pour bâtir ton planning.'}</p></div>
       <dl><div><dt>Étudié cette semaine</dt><dd>${fDuree(fait)}</dd></div><div><dt>Prévu cette semaine</dt><dd>${fDuree(prevu)}</dd></div>${bouton('semaineBilan', 'Voir ma semaine', { c: 'fantom', d: { l: lundi(auj()) } })}</dl></div>${ligneSession()}</header>
-  <section class="page">${incomplet ? blocDepart() : ''}${blocParcours()}
+  <section class="page">${incomplet ? blocDepart() : ''}${blocJour()}${blocParcours()}
     <div class="deux"><div><div class="titre"><h2>Aujourd'hui</h2><span>${esc(fDate(auj()))}</span>${bouton('ouvrir', 'Séance', { i: 'plus', d: { n: 'seance', date: auj() }, k: 'N', title: 'Nouvelle séance (N)' })}</div>
       ${formAjoutRapide()}
       ${ds.length ? ds.map(s => carteSeance(s)).join('') : `<div class="vide"><p>${aVenir ? "Rien de prévu aujourd'hui." : 'Ton planning est vide.'}</p>${aVenir ? `${bouton('ouvrir', 'Ajouter une séance', { i: 'plus', d: { n: 'seance', date: auj() } })}${bouton('aller', 'Voir le planning', { d: { v: 'planning' } })}` : bouton('ouvrir', 'Préparer mon planning', { c: 'plein', d: { n: 'planifier' } })}</div>`}
@@ -157,7 +158,7 @@ function vueAgent() {
   const choix = (nom, v, opts) => `<div class="seg" role="radiogroup" aria-label="${nom}">${opts.map(([k, t]) => `<label><input type="radio" name="${nom}" value="${k}" ${v === k ? 'checked' : ''} data-c="reglerAgent"><span>${t}</span></label>`).join('')}</div>`;
   return `<section class="agent" data-o="${o}">
     <div class="onglets etroit-seul" role="tablist">${[['discussion', 'Discussion'], ['perso', 'Personnaliser'], ['cours', 'Cours']].map(([k, t]) => `<button type="button" role="tab" aria-selected="${o === k}" data-a="ongletAgent" data-o="${k}">${t}</button>`).join('')}</div>
-    <div class="col-chat"><div class="titre"><h1>${esc(a.nom)}</h1>${tours('principal').length ? bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } }) : ''}</div>${coquilleFil('principal')}</div>
+    <div class="col-chat"><div class="titre"><h1>${pibble('visage', 'tete')}${esc(a.nom)}</h1>${tours('principal').length ? bouton('viderFil', 'Nouvelle discussion', { d: { f: 'principal' } }) : ''}</div>${coquilleFil('principal')}</div>
     <div class="col-perso"><div class="onglets large-seul" role="tablist">${[['perso', 'Personnaliser'], ['cours', `Cours${docs.length ? ` (${docs.length})` : ''}`]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${perso === k}" data-a="ongletAgent" data-o="${k}">${t}</button>`).join('')}</div>
       ${perso === 'perso' ? `<form id="f-agent" class="form" onsubmit="return false">
         <label class="ch">Nom<input id="agent-nom" name="nom" value="${esc(a.nom)}" maxlength="40" data-i="reglerAgent"></label>
@@ -166,6 +167,7 @@ function vueAgent() {
         <div class="ch"><span>Ton</span>${choix('ton', a.ton, [['bienveillant', 'Bienveillant'], ['direct', 'Direct'], ['exigeant', 'Exigeant']])}</div>
         <div class="ch"><span>Réponses</span>${choix('longueur', a.longueur, [['court', 'Courtes'], ['detaille', 'Détaillées']])}</div>
         <label class="bascule"><input type="checkbox" name="chercher" ${a.chercher ? 'checked' : ''} data-c="reglerAgent"><span>Me faire chercher avant de donner la réponse</span></label>
+        <div class="ch compagnon"><span>Compagnon</span><div>${dessinPibble(reglagePibble().actif ? 'tete' : 'dort')}<p><strong>Pibble</strong>${texteReglagePibble()}</p>${bouton('ouvrir', 'Régler', { d: { n: 'pibble' }, label: 'Régler Pibble' })}</div></div>
         <div class="ch"><div class="ligne-save"><span>Modèle</span><strong>${MODELE.nom}</strong></div><p class="note" data-modele aria-live="polite">${esc(texteModele())}</p></div>
         <div class="ch sauvegarde"><div class="ligne-save"><span>Sauvegarde</span>${etatSaveHtml()}</div><p>${{ db: "Tes données sont enregistrées dans ton espace Claude et te suivent d'un appareil à l'autre.", local: 'Tes données restent sur cet appareil.', demo: "Exemple : rien n'est enregistré." }[magasin.mode] || ''}</p><div class="outils">${bouton('sauvegarder', 'Télécharger une copie')}<label class="b fichier-btn"><input type="file" accept=".json,application/json" class="sr-only" data-c="restaurer"><span>Restaurer une copie</span></label></div></div></form>`
       : `<div class="form"><div class="outils">${bouton('ouvrir', 'Importer des cours', { c: 'plein', i: 'importer', d: { n: 'import' } })}${docs.length ? bouton('detecter', 'Trouver mes examens') : ''}</div>
@@ -179,9 +181,9 @@ function peindreFil(cle, suivre) {
   const f = fil(cle), t = tours(cle), bas = boite.scrollHeight - boite.scrollTop - boite.clientHeight < 80;
   const pistes = cle === 'principal' ? [...PISTES, 'Ajoute deux séances cette semaine sur ma matière la moins avancée'] : ['Explique-moi ce sujet simplement', 'Donne-moi un exercice', 'Corrige mes notes de séance'];
   const p = f.partiel ? separer(f.partiel) : null;
-  boite.innerHTML = (t.length || f.enCours ? '' : `<div class="debut"><p>${cle === 'principal' ? 'Il connaît tes examens, ton planning et tes cours. Il propose, tu valides.' : 'Pose une question sur la séance en cours.'}</p><div class="pistes">${pistes.map(q => `<button type="button" data-a="envoyerPiste" data-f="${cle}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`)
+  boite.innerHTML = (t.length || f.enCours ? '' : `<div class="debut">${pibble('visage', 'assis')}<p>${cle === 'principal' ? 'Il connaît tes examens, ton planning et tes cours. Il propose, tu valides.' : 'Pose une question sur la séance en cours.'}</p><div class="pistes">${pistes.map(q => `<button type="button" data-a="envoyerPiste" data-f="${cle}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`)
     + t.map((m, i) => `<div class="msg ${m.role === 'user' ? 'moi' : 'lui'}">${m.role === 'user' ? `<p>${esc(m.content).replace(/\n/g, '<br>')}</p>` : mdVersHtml(m.content)}${m.coupe ? '<p class="note">Réponse interrompue.</p>' : ''}${m.actions ? cartePropo(cle, i, m) : ''}</div>`).join('')
-    + (f.enCours ? `<div class="msg lui">${p?.texte ? mdVersHtml(p.texte) : ''}${!p?.texte || p.ouvert ? `<p class="reflechit">${p?.ouvert ? 'Prépare une proposition' : 'Réfléchit'}…</p>` : ''}${bouton('arreterFil', 'Arrêter', { i: 'stop', d: { f: cle } })}</div>` : '')
+    + (f.enCours ? `<div class="msg lui">${p?.texte ? mdVersHtml(p.texte) : ''}${!p?.texte || p.ouvert ? `<div class="pense">${pibble('visage', 'pense')}<p class="reflechit">${p?.ouvert ? 'Prépare une proposition' : 'Réfléchit'}…</p></div>` : ''}${bouton('arreterFil', 'Arrêter', { i: 'stop', d: { f: cle } })}</div>` : '')
     + (f.erreur ? `<div class="msg lui erreur"><p>${esc(f.erreur)}</p>${bouton('reessayerFil', 'Réessayer', { d: { f: cle } })}</div>` : '');
   typo(boite);
   if (suivre ? bas || !f.partiel : true) boite.scrollTop = boite.scrollHeight;

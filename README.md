@@ -1,6 +1,6 @@
 # Pibble study
 
-**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision, carnet d'erreurs, bilan de la semaine et agent d'étude personnel. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
+**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision, carnet d'erreurs, bilan de la semaine, agent d'étude personnel et Pibble, le chiot qui t'accompagne. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
 
 # Guide d'utilisation
 
@@ -8,6 +8,8 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 
 - [La première fois](#la-première-fois)
 - [Chaque jour](#chaque-jour)
+- [Ton énergie et les journées difficiles](#ton-énergie-et-les-journées-difficiles)
+- [Pibble](#pibble)
 - [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
 - [Les cartes](#les-cartes)
@@ -40,6 +42,33 @@ En dessous, tes séances :
 
 Dans **Planning**, touche un espace libre pour ajouter une séance, ou garde le doigt sur une séance pour la déplacer. **Envoyer vers Calendrier** crée un fichier avec des rappels 15 minutes avant. Refais-le si ton planning change.
 
+## Ton énergie et les journées difficiles
+
+Sur l'écran **Aujourd'hui**, indique **Ton énergie aujourd'hui**. C'est facultatif, modifiable à tout moment, et remis à zéro chaque matin.
+
+| Énergie | Ton parcours | Rythme proposé |
+| --- | --- | --- |
+| **Haute** | La leçon et trois questions d'examen d'abord, les révisions ensuite | 50/10 |
+| **Normale** | Le parcours habituel | Ton rythme habituel |
+| **Basse** | Deux étapes au plus, avec moins de cartes et d'erreurs, et des leçons plus courtes | 15/5 |
+
+**Journée difficile** allège ta journée quand ça ne va pas :
+
+1. Choisis **Garder une petite séance** ou **Me reposer**.
+2. Pour chaque séance du jour, l'application propose une place : 25 minutes aujourd'hui, ou un créneau libre avant l'examen. Si ton planning est plein, elle cherche une place plus courte. Tu peux tout changer, et rien ne bouge avant ta validation.
+3. **Annuler** remet tout comme avant, juste après. **Reprendre une journée normale** rétablit ton parcours, mais les séances déplacées gardent leur nouvelle place.
+
+## Pibble
+
+Pibble est un chiot bouledogue français blanc. Il se présente sur l'accueil après l'ajout de ta première matière, et n'apparaît ensuite que si tu le gardes. Il a quatre rôles, que tu actives séparément :
+
+- **M'aider à commencer** : il propose un premier pas de cinq minutes. Après ce temps, tu choisis de t'arrêter ou de continuer.
+- **M'accompagner en séance** : il lit à côté du minuteur et dort pendant tes pauses.
+- **Fêter mes progrès** : il est là quand tu finis un quiz, une leçon, une séance ou ton parcours.
+- **Donner un visage à l'agent** : il apparaît dans la discussion et pendant que ton agent prépare quelque chose.
+
+Pour changer ses rôles ou le masquer partout, touche Pibble sur l'accueil, ou va dans **Agent → Personnaliser → Compagnon**.
+
 ## Les leçons
 
 Dans **Leçons**, choisis un sujet et précise si tu veux ce qui te bloque. Ton agent écrit une leçon en 5 à 8 petites étapes : une explication courte, un exemple et une question. Tu peux commencer dès que la première étape est prête.
@@ -53,7 +82,7 @@ Tu peux quitter une leçon à tout moment : elle reprend à la même étape.
 
 ## Pendant une séance
 
-Choisis un rythme (25/5, 50/10, 90/15 ou libre), puis touche **Démarrer**. À côté du minuteur, cinq onglets :
+Choisis un rythme (15/5, 25/5, 50/10, 90/15 ou libre), puis touche **Démarrer**. À côté du minuteur, cinq onglets :
 
 - **Étapes** : un plan de séance à cocher.
 - **Leçon** : la leçon guidée sur le sujet de la séance.

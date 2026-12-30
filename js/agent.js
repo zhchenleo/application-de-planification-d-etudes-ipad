@@ -127,6 +127,9 @@ ${a.consignes.trim().slice(0, 60000) || '(aucune)'}
 function etatEtudes() {
   const d = new Date(), l = [];
   l.push(`Maintenant : ${fDate(auj(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${auj()}), ${enHeure(d.getHours() * 60 + d.getMinutes())}.`);
+  const j = etatJour();
+  if (j.difficile) l.push(`Journée difficile : l'étudiant ${j.difficile === 'repos' ? 'se repose aujourd’hui' : 'ne garde qu’une petite étape aujourd’hui'}. N'ajoute rien à sa journée, reste doux et bref, sans parler de retard.`);
+  else if (j.energie) l.push(`Énergie du jour : ${ENERGIES[j.energie].toLowerCase()}.${{ haute: ' Propose d’abord le travail le plus exigeant.', basse: ' Propose des tâches courtes et légères.' }[j.energie] || ''}`);
   l.push('\nMATIÈRES (identifiant | nom | examen | difficulté/5 | maîtrise/5 | heures faites/visées | sujets avec maîtrise)');
   for (const m of matieres()) l.push(`${m.id} | ${m.nom} | ${m.examDate ? `${m.examDate} ${m.examHeure || ''} (${dansJours(ecart(auj(), m.examDate))})` : 'date inconnue'} | ${m.difficulte || 3} | ${maitriseDe(m).toFixed(1)} | ${(minutesFaites(s => s.matiere === m.id) / 60).toFixed(1)}/${m.objectifH || '?'} | ${(m.sujets || []).map(s => `${s.nom} (${s.maitrise || '?'})`).join(', ') || '-'}`);
   if (!S.matieres.size) l.push('(aucune : invite l’étudiant à les ajouter)');

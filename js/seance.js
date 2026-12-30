@@ -1,7 +1,7 @@
 'use strict';
 /* Séance d'étude : minuteur, étapes, quiz, notes, bilan. */
 
-const CYCLES = { '25/5': [25, 5], '50/10': [50, 10], '90/15': [90, 15], libre: [0, 0] };
+const CYCLES = { '15/5': [15, 5], '25/5': [25, 5], '50/10': [50, 10], '90/15': [90, 15], libre: [0, 0] };
 let mn = memoire.lire('minuterie');     // minuterie en cours, retrouvée après un rechargement
 let audio = null, verrou = null;
 
@@ -13,12 +13,12 @@ const garderMn = () => memoire.ecrire('minuterie', magasin.mode === 'demo' ? nul
 function regler(cycle) {
   const [t, p] = CYCLES[cycle] || CYCLES['25/5'];
   mn = { ...mn, fait: msTravail(), cycle, travail: t, pause: p, phase: 'travail', marche: false, acc: 0 };
-  memoire.ecrire('cycle', cycle); garderMn(); peindreMinuteur();
+  memoire.ecrire('cycle', cycle); memoire.ecrire('cycle-jour', { date: auj(), cycle }); garderMn(); peindreMinuteur();
 }
 function demarrerSeance(id) {
   const s = S.seances.get(id); if (!s) return;
   if (mn && mn.seanceId !== id) { const autre = S.seances.get(mn.seanceId); if (autre && msTravail() > 60000) magasin.modifier('seances', autre.id, { minutes: Math.round(msTravail() / 60000) }); mn = null; }
-  if (!mn) { const c = memoire.lire('cycle') || '25/5', [t, p] = CYCLES[c] || CYCLES['25/5']; mn = { seanceId: id, cycle: c, travail: t, pause: p, phase: 'travail', marche: false, acc: 0, depuis: 0, fait: (s.etat === 'faite' ? 0 : s.minutes || 0) * 60000 }; garderMn(); }
+  if (!mn) { const c = rythmeDuJour(), [t, p] = CYCLES[c] || CYCLES['25/5']; mn = { seanceId: id, cycle: c, travail: t, pause: p, phase: 'travail', marche: false, acc: 0, depuis: 0, fait: (s.etat === 'faite' ? 0 : s.minutes || 0) * 60000 }; garderMn(); }
   fermerLecon(); ui.seance = id; ui.panneau = 'etapes'; quiz = null; rendreSeance();
 }
 function basculer() {
@@ -35,8 +35,8 @@ function sonner() {
 /* Fin de phase : la pause démarre seule, mais le travail attend un geste, pour ne compter que du temps réel. */
 function finPhase() {
   const fin = mn.depuis + longueur() - mn.acc;
-  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); toast(`${mn.travail} minutes de travail terminées. Fais une pause.`); }
-  else { Object.assign(mn, { phase: 'travail', acc: 0, marche: false }); toast('Pause terminée. On reprend quand tu veux.'); }
+  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); toast(`${mn.travail} minutes de travail terminées. Fais une pause.`, '', null, pibble('seance', 'dort')); }
+  else { Object.assign(mn, { phase: 'travail', acc: 0, marche: false }); toast('Pause terminée. On reprend quand tu veux.', '', null, pibble('seance', 'assis')); }
   garderMn(); sonner();
 }
 setInterval(() => {
@@ -65,7 +65,7 @@ function peindreMinuteur() {
   const chiffres = [...txt].map(c => `<b class="${c === ':' ? 'dp' : ''}">${c}</b>`).join(''), av = mn.travail ? borne(ecoule() / longueur() * 100, 0, 100) : 0;
   if (memes) { $('.chiffres', z).innerHTML = chiffres; const u = $('.avance u', z); if (u) u.style.width = av + '%'; return; }
   z.dataset.phase = mn.phase;
-  z.innerHTML = `<div class="chiffres ${txt.length > 5 ? 'long' : ''}" role="timer" aria-label="Temps">${chiffres}</div>
+  z.innerHTML = `${pibble('seance', mn.phase === 'pause' ? 'dort' : mn.marche ? 'lit' : 'assis')}<div class="chiffres ${txt.length > 5 ? 'long' : ''}" role="timer" aria-label="Temps">${chiffres}</div>
     ${mn.travail ? `<i class="avance"><u style="width:${av}%"></u></i>` : ''}
     <p class="phase">${mn.phase === 'pause' ? 'Pause' : mn.marche ? 'Concentration' : ecoule() ? 'En attente' : 'Prêt'} · ${fDuree(msTravail() / 60000)} de travail</p>
     <div class="cmd"><button type="button" class="b creme grand" data-a="minuterie" aria-keyshortcuts="Space" title="Démarrer ou mettre en pause (Espace)">${ico(mn.marche ? 'pause' : 'lire')}<span>${mn.marche ? 'Mettre en pause' : mn.phase === 'pause' ? 'Lancer la pause' : ecoule() || mn.fait ? 'Reprendre' : 'Démarrer'}</span></button>${mn.phase === 'pause' ? '<button type="button" class="b fantom" data-a="passerPause"><span>Passer la pause</span></button>' : ''}<button type="button" class="b fantom rond" data-a="muet" aria-label="${memoire.lire('muet') ? 'Activer le son' : 'Couper le son'}">${ico(memoire.lire('muet') ? 'muet' : 'son')}</button></div>

@@ -19,6 +19,15 @@ function priorites() {
 }
 const raisonDe = x => `${x.prevu ? 'prévu aujourd’hui' : x.maitrise ? 'niveau ' + MAITRISE[x.maitrise].toLowerCase() : 'pas encore évalué'}${S.matieres.get(x.matiere)?.examDate ? `, examen ${dansJours(x.jours)}` : ''}${x.erreurs ? `, ${pluriel(x.erreurs, 'erreur', 'erreurs')} à corriger` : ''}`;
 
+/* L'énergie du jour change l'ordre et la longueur. Un jour difficile garde l'étape la plus courte, un jour de repos n'en garde aucune. */
+function selonEnergie(l) {
+  const j = etatJour(), en = energie(), rang = t => ['lecon', 'exercice', 'erreurs', 'cartes'].indexOf(t);
+  if (j.difficile === 'repos') return [];
+  if (j.difficile) return [...l].sort((a, b) => minutesEtape(a) - minutesEtape(b)).slice(0, 1);
+  if (en === 'haute') return [...l].sort((a, b) => rang(a.type) - rang(b.type));
+  if (en === 'basse') { const court = l.filter(e => e.type === 'erreurs' || e.type === 'cartes'); return [...court, ...l.filter(e => e.type === (court.length ? 'lecon' : 'exercice'))].slice(0, 2); }
+  return l;
+}
 function composerParcours() {
   const out = [], p = priorites(), ouverte = lecons().find(l => l.etat !== 'terminee' && S.matieres.has(l.matiere) && !(S.matieres.get(l.matiere).examDate < auj() && S.matieres.get(l.matiere).examDate));
   if (erreursDues().length) out.push({ type: 'erreurs', matiere: '', sujet: '' });
@@ -28,7 +37,7 @@ function composerParcours() {
   /* L'exercice revient de préférence sur une leçon d'un jour précédent : c'est ce rappel espacé qui aide à retenir. */
   const deja = lecons().filter(x => x.etat === 'terminee' && x.fini < auj()).map(x => p.find(y => y.matiere === x.matiere && y.sujet === x.sujet)).filter(Boolean).sort((a, b) => a.maitrise - b.maitrise || a.jours - b.jours)[0], e = deja || l;
   if (e) out.push({ type: 'exercice', matiere: e.matiere, sujet: e.sujet });
-  return out.map((x, i) => ({ id: String(i + 1), etat: 'a_faire', ...x }));
+  return selonEnergie(out).map((x, i) => ({ id: String(i + 1), etat: 'a_faire', ...x }));
 }
 function parcours() {
   const p = S.reglages.get('parcours'), l = p?.date === auj() && Array.isArray(p.etapes) ? p.etapes : null;
@@ -36,7 +45,7 @@ function parcours() {
 }
 const ecrireParcours = etapes => magasin.ecrire('reglages', 'parcours', { date: auj(), etapes });
 const majEtapeP = (id, champs) => ecrireParcours(parcours().map(e => e.id === id ? { ...e, ...champs } : e));
-const cartesDuParcours = e => cartesDues(c => !e.matiere || c.matiere === e.matiere).sort((a, b) => (S.matieres.get(a.matiere)?.examDate || '9').localeCompare(S.matieres.get(b.matiere)?.examDate || '9')).slice(0, 20);
+const cartesDuParcours = e => cartesDues(c => !e.matiere || c.matiere === e.matiere).sort((a, b) => (S.matieres.get(a.matiere)?.examDate || '9').localeCompare(S.matieres.get(b.matiere)?.examDate || '9')).slice(0, limiteCartes());
 /* Une étape finie autrement (depuis l'écran Cartes ou Leçons) compte aussi. */
 function etatEtape(e) {
   if (e.etat !== 'a_faire') return e.etat;
@@ -48,20 +57,21 @@ function etatEtape(e) {
 const prochaineEtape = () => parcours().find(e => etatEtape(e) === 'a_faire');
 /* Suite du parcours après cette leçon, si la leçon en fait partie. */
 const etapeSuivante = l => { const p = parcours(), e = p.find(x => x.type === 'lecon' && x.lecon === l.id); return e && S.reglages.get('parcours')?.date === auj() ? p.find(x => x.id !== e.id && etatEtape(x) === 'a_faire') || null : null; };
-const minutesEtape = e => { if (e.type === 'erreurs') return Math.max(2, Math.ceil(Math.min(erreursDues(e.matiere).length, PAR_REPRISE) * 1.5)); if (e.type === 'cartes') return Math.max(2, Math.ceil(cartesDuParcours(e).length / 2)); if (e.type === 'exercice') return 10; const l = S.lecons.get(e.lecon); return l?.etapes.length ? Math.max(3, 3 * (nbEtapes(l) - premiereAFaire(l))) : 20; };
+const minutesEtape = e => { if (e.type === 'erreurs') return Math.max(2, Math.ceil(Math.min(erreursDues(e.matiere).length, limiteErreurs()) * 1.5)); if (e.type === 'cartes') return Math.max(2, Math.ceil(cartesDuParcours(e).length / 2)); if (e.type === 'exercice') return 5 * nbExercices(); const l = S.lecons.get(e.lecon); return l?.etapes.length ? Math.max(3, 3 * (nbEtapes(l) - premiereAFaire(l))) : energie() === 'basse' ? 12 : 20; };
 
 function direEtape(e) {
   const m = S.matieres.get(e.matiere), nom = m ? `${pastille(m)}${esc(m.nom)}` : 'Toutes tes matières', min = fDuree(minutesEtape(e));
   if (e.type === 'cartes') { const n = cartesDuParcours(e).length; return [n ? pluriel(n, 'carte à revoir', 'cartes à revoir') : 'Cartes revues', nom, min]; }
-  if (e.type === 'erreurs') { const n = Math.min(erreursDues(e.matiere).length, PAR_REPRISE); return [n ? pluriel(n, 'erreur à reprendre', 'erreurs à reprendre') : 'Erreurs reprises', nom, min]; }
+  if (e.type === 'erreurs') { const n = Math.min(erreursDues(e.matiere).length, limiteErreurs()); return [n ? pluriel(n, 'erreur à reprendre', 'erreurs à reprendre') : 'Erreurs reprises', nom, min]; }
   if (e.type === 'exercice') return [`Exercice : ${esc(e.sujet)}`, nom, min];
   const l = S.lecons.get(e.lecon); return [`Leçon : ${esc(e.sujet)}`, nom, l?.etapes.length ? ouEnEst(l).toLowerCase() : min];
 }
 function blocParcours() {
-  const p = parcours(); if (!p.length) return '';
+  const p = parcours(); if (!p.length || etatJour().difficile === 'repos') return '';
   const reste = p.filter(e => etatEtape(e) === 'a_faire'), ici = reste[0], fait = minutesFaites(s => s.date === auj());
-  if (!ici) return `<section class="parcours fini"><header><div><h2>Parcours terminé</h2><p>${fait >= 1 ? `${fDuree(fait)} d'étude aujourd'hui.` : 'Tu peux t’arrêter là pour aujourd’hui.'}</p></div>${bouton('nouveauParcours', 'En composer un autre')}</header></section>`;
-  return `<section class="parcours" aria-labelledby="t-parcours"><header><div><h2 id="t-parcours">Ton parcours du jour</h2><p>Environ ${fDuree(reste.reduce((t, e) => t + minutesEtape(e), 0))}, choisi selon tes examens et tes points faibles.</p></div>${bouton('parcours', reste.length < p.length ? 'Continuer' : 'Commencer', { c: 'plein grand', i: 'lire' })}</header>
+  const difficile = etatJour().difficile, comment = difficile ? 'Une seule étape, et c’est assez pour aujourd’hui.' : { haute: 'Le plus exigeant d’abord, tant que tu as de l’énergie.', normale: 'Choisi selon tes examens et tes points faibles.', basse: 'Version légère, choisie selon tes examens et tes points faibles.' }[energie()];
+  if (!ici) return `<section class="parcours fini"><header>${pibbleFait('commencer') ? '' : pibble('feter', 'fete')}<div><h2>Parcours terminé</h2><p>${fait >= 1 ? `${fDuree(fait)} d'étude aujourd'hui.` : 'Tu peux t’arrêter là pour aujourd’hui.'}</p></div>${difficile ? '' : bouton('nouveauParcours', 'En composer un autre')}</header></section>`;
+  return `<section class="parcours" aria-labelledby="t-parcours"><header><div><h2 id="t-parcours">Ton parcours du jour</h2><p>Environ ${fDuree(reste.reduce((t, e) => t + minutesEtape(e), 0))}. ${comment}</p></div>${bouton('parcours', reste.length < p.length ? 'Continuer' : 'Commencer', { c: 'plein grand', i: 'lire' })}</header>
     <ol class="${p.length > 3 ? 'quatre' : ''}" style="--np:${p.length}">${p.map((e, i) => { const etat = etatEtape(e), [t, d, x] = direEtape(e); return `<li class="${etat} ${e === ici ? 'ici' : ''}"><i>${etat === 'faite' ? ico('coche') : i + 1}</i><div><strong>${t}</strong><span>${d}</span><small>${etat === 'faite' ? 'Fait' : etat === 'passee' ? 'Passé' : capitale(x)}</small></div>${etat === 'a_faire' ? `<div class="outils">${bouton('ouvrir', 'Remplacer', { c: 'subtile', label: `Remplacer : ${t.replace(/<[^>]*>/g, '')}`, d: { n: 'etapeParcours', etape: e.id } })}${bouton('passerEtape', 'Passer', { c: 'subtile', d: { id: e.id } })}</div>` : ''}</li>`; }).join('')}</ol></section>`;
 }
 
@@ -75,13 +85,13 @@ function lancerEtape(e) {
   if (e.type === 'lecon') { const id = S.lecons.has(e.lecon) ? (ouvrirLecon(e.lecon, 'lecons', 'jour'), e.lecon) : commencerLecon(e, 'lecons', 'jour'); if (id && id !== e.lecon) majEtapeP(e.id, { lecon: id }); }
   if (e.type === 'exercice') lancerExercice(e);
 }
-/* Deux questions d'examen corrigées par l'agent. Celles déjà écrites et encore à travailler passent en premier. */
+/* Deux questions d'examen corrigées par l'agent, trois les jours d'énergie haute. Celles déjà écrites et encore à travailler passent en premier. */
 function lancerExercice(e) {
-  const pretes = cartes(c => genreDe(c) === 'ouverte' && c.matiere === e.matiere && c.sujet === e.sujet && (!c.vues || estDue(c))).slice(0, 2).map(c => c.id);
+  const n = nbExercices(), pretes = cartes(c => genreDe(c) === 'ouverte' && c.matiere === e.matiere && c.sujet === e.sujet && (!c.vues || estDue(c))).slice(0, n).map(c => c.id);
   const jouer = ids => { fermer(); aller('cartes'); lancerQuiz(ids, 'cartes', { titre: `Exercice : ${e.sujet}`, parcours: e.id }); rendre(true); scrollTo(0, 0); };
-  if (pretes.length === 2) return jouer(pretes);
+  if (pretes.length === n) return jouer(pretes);
   dlg = null;
-  patienter('Ton agent prépare ton exercice', async signal => { const l = await cartesAgent({ matieres: [e.matiere], sujet: e.sujet, nombre: 2, genres: ['ouverte'] }, signal); jouer([...pretes, ...ajouterCartes(l.map(c => ({ ...c, sujet: e.sujet })))].slice(0, 2)); });
+  patienter('Ton agent prépare ton exercice', async signal => { const l = await cartesAgent({ matieres: [e.matiere], sujet: e.sujet, nombre: n, genres: ['ouverte'] }, signal); jouer([...pretes, ...ajouterCartes(l.map(c => ({ ...c, sujet: e.sujet })))].slice(0, n)); });
 }
 const finirEtape = id => { if (parcours().some(e => e.id === id && e.etat === 'a_faire')) majEtapeP(id, { etat: 'faite' }); };
 
