@@ -48,13 +48,15 @@ function lecteurJSON() {
   };
 }
 const propre = (x, max) => typeof x === 'string' || typeof x === 'number' ? String(x).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max) : '';
+/* Dans une leçon, un choix se touche une fois : une seule bonne réponse. */
+function questionAUnChoix(x) { const { bonnes, nb, ...q } = questionRecue(x) || {}; return !q.q ? null : !bonnes ? q : bonnes.length === 1 ? { ...q, bonne: bonnes[0] } : null; }
 function questionRecue(x) {
   if (x?.type === 'qcm' || Array.isArray(x?.choix)) { const q = qcmRecu(x); return q && { type: 'qcm', ...q }; }
   const q = propre(x?.q, 1500), r = propre(x?.attendu ?? x?.r, 3000);
   return q && r ? { type: 'ouverte', q, r } : null;
 }
 function etapeRecue(x, titre) {
-  const texte = propre(x?.texte, 6000), question = questionRecue(x?.question);
+  const texte = propre(x?.texte, 6000), question = questionAUnChoix(x?.question);
   return texte && question ? { titre: propre(x.titre, 140) || titre || 'Étape', texte, exemple: propre(x.exemple, 3000), exempleDuCours: x.exemple_du_cours === true, ajout: propre(x.ajout, 2000), source: propre(x.source, 160), question, rep: null, aides: {}, etat: 'a_faire', essais: 0 } : null;
 }
 function recevoirMorceau(id, o) {
@@ -244,7 +246,7 @@ Réponse attendue : ${q.type === 'qcm' ? q.choix[q.bonne] : q.r}
 
 TÂCHE : il n'a pas encore compris. Repère l'erreur de raisonnement probable, puis réexplique l'idée autrement, sous un angle différent, en partant de cette erreur (60 à 130 mots, Markdown simple, sans LaTeX). Pose ensuite une nouvelle question, différente, qui vérifie la même idée.
 Réponds uniquement par un objet JSON : {"texte":"...","question":{"type":"qcm","q":"...","choix":["...","...","...","..."],"bonne":0,"explication":"..."}} ou {"texte":"...","question":{"type":"ouverte","q":"...","attendu":"..."}}`, { json: true, signal });
-    const texte = propre(r?.texte, 5000), question = questionRecue(r?.question); if (!texte || !question) throw { code: 'invalid_json' };
+    const texte = propre(r?.texte, 5000), question = questionAUnChoix(r?.question); if (!texte || !question) throw { code: 'invalid_json' };
     if (toujours()) { majEtape(l.id, k, { reprise: texte, question, rep: null, etat: 'a_faire', aides: {} }); lc.reponse = ''; lc.aide = null; }
   }).then(() => { if (lc?.k === k && leconOuverte()?.etapes[k] && !leconOuverte().etapes[k].rep) $('.reprise')?.scrollIntoView({ block: 'center' }); });
 }
@@ -331,7 +333,7 @@ function bilanLecon(l) {
   const carnet = notees ? `<p class="note">${pluriel(notees, 'erreur de cette leçon est', 'erreurs de cette leçon sont')} dans ton carnet. ${notees > 1 ? 'Elles reviendront' : 'Elle reviendra'} sous une autre forme.</p>` : '';
   return `<div class="bilan-l" data-bilan>${pibble('feter', ok * 2 >= l.etapes.length ? 'fete' : 'doux')}<h2 tabindex="-1">${fini ? 'Leçon terminée' : 'Bilan de la leçon'}</h2><p class="score-l"><strong>${ok} sur ${l.etapes.length}</strong> ${ok > 1 ? 'étapes comprises' : 'étape comprise'}</p>${revoir}${carnet}
     ${fini ? `<div class="outils">${bouton('refaireLecon', 'Refaire les questions', { i: 'refaire' })}${bouton('quitterLecon', 'Fermer', { c: 'plein' })}</div>`
-    : `${l.cartes.length ? `<h3>Garder ces cartes ?</h3><p class="note">Elles reviendront dès demain pour t'aider à retenir.</p><div class="cartes-l">${l.cartes.map((c, i) => `<label class="act"><input type="checkbox" data-c="carteLecon" data-i="${i}" ${lc.cartesNon.includes(i) ? '' : 'checked'}><span><strong>${esc(c.q)}</strong><em>${esc(c.type === 'qcm' ? c.choix[c.bonne] : c.r)}</em></span><small>${GENRES[c.type].court}</small></label>`).join('')}</div>` : ''}
+    : `${l.cartes.length ? `<h3>Garder ces cartes ?</h3><p class="note">Elles reviendront dès demain pour t'aider à retenir.</p><div class="cartes-l">${l.cartes.map((c, i) => `<label class="act"><input type="checkbox" data-c="carteLecon" data-i="${i}" ${lc.cartesNon.includes(i) ? '' : 'checked'}><span><strong>${esc(c.q)}</strong><em>${esc(c.type === 'qcm' ? textesChoix(c, bonnesDe(c)) : c.r)}</em></span><small>${GENRES[c.type].court}</small></label>`).join('')}</div>` : ''}
       <fieldset class="ch"><legend><h3>Où en es-tu avec ce sujet ?</h3></legend><div class="seg cinq">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="maitriseL" value="${n}" data-c="maitriseLecon" ${n === note ? 'checked' : ''}><span>${MAITRISE[n]}</span></label>`).join('')}</div><small>Proposition d'après tes réponses. Tu as le dernier mot.</small></fieldset>
       ${S.matieres.has(l.matiere) && !sujetConnu(l) ? `<label class="bascule"><input type="checkbox" data-c="sujetLecon" ${lc.ajouterSujet ? 'checked' : ''}><span>Ajouter « ${esc(l.sujet)} » aux sujets de ${esc(nomMatiere(l.matiere))}</span></label>` : ''}
       <div class="outils suite-l">${bouton('terminerLecon', suite ? 'Terminer et continuer' : 'Terminer la leçon', { c: 'plein grand' })}</div>`}</div>`;
@@ -342,7 +344,7 @@ function terminerLecon() {
   const ids = l.cartes.filter((_, i) => !lc.cartesNon.includes(i)).map(c => { const id = nouvelId(); magasin.ecrire('cartes', id, { ...c, matiere: l.matiere, sujet: l.sujet, due: veille ? auj() : plus(auj(), 1) }); return id; });
   if (m) { const su = m.sujets || []; if (sujetConnu(l)) magasin.modifier('matieres', m.id, { sujets: su.map(s => s.nom === l.sujet ? { ...s, maitrise: note } : s) }); else if (lc.ajouterSujet) magasin.modifier('matieres', m.id, { sujets: [...su, { nom: l.sujet, maitrise: note }] }); }
   majLecon(l.id, { etat: 'terminee', fini: auj(), i: 0 });
-  pluieFeuilles(); toast(`Leçon terminée.${ids.length ? ` ${pluriel(ids.length, 'carte ajoutée', 'cartes ajoutées')}.` : ''}${prime(PRIMES.lecon)}`, 'Annuler', () => { ids.forEach(i => magasin.effacer('cartes', i)); if (m) magasin.ecrire('matieres', m.id, m); magasin.ecrire('lecons', l.id, l); if (leconOuverte()) peindreLecon(); }, pibble('feter', 'fete'));
+  toast(`Leçon terminée.${ids.length ? ` ${pluriel(ids.length, 'carte ajoutée', 'cartes ajoutées')}.` : ''}${prime(PRIMES.lecon)}`, 'Annuler', () => { ids.forEach(i => magasin.effacer('cartes', i)); if (m) magasin.ecrire('matieres', m.id, m); magasin.ecrire('lecons', l.id, l); if (leconOuverte()) peindreLecon(); }, pibble('feter', 'fete'));
   const suite = lieu === 'lecons' && etapeSuivante(l); fermerLecon();
   if (lieu === 'seance') peindrePanneau(); else if (suite) lancerEtape(suite); else { aller(retour); rendre(true); scrollTo(0, 0); }
 }

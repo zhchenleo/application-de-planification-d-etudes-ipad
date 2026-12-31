@@ -47,7 +47,7 @@ const memoire = {
 };
 
 /* ---------- Magasin ---------- */
-const COLLECTIONS = ['matieres', 'seances', 'lecons', 'cartes', 'erreurs', 'series', 'documents', 'reglages', 'chats'];
+const COLLECTIONS = ['matieres', 'seances', 'lecons', 'cartes', 'erreurs', 'series', 'chapitres', 'documents', 'reglages', 'chats'];
 const S = Object.fromEntries(COLLECTIONS.map(c => [c, new Map()]));
 
 const magasin = {

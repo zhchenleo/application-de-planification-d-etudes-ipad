@@ -35,7 +35,7 @@ function sonner() {
 /* Fin de phase : la pause démarre seule, mais le travail attend un geste, pour ne compter que du temps réel. */
 function finPhase() {
   const fin = mn.depuis + longueur() - mn.acc;
-  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); const p = pibbleFait('seance'); toast(`${mn.travail} minutes de travail terminées.${prime(mn.travail)} ${p ? 'Pibble se réveille pour ta pause.' : 'Fais une pause.'}`, p ? 'Le voir' : '', () => ouvrir('niche'), pibble('seance', 'assis')); if (ui.seance) pluieFeuilles(); }
+  if (mn.phase === 'travail') { mn.fait += longueur(); Object.assign(mn, { phase: 'pause', acc: 0, depuis: fin, marche: true }); const p = pibbleFait('seance'); toast(`${mn.travail} minutes de travail terminées.${prime(mn.travail)} ${p ? 'Pibble se réveille pour ta pause.' : 'Fais une pause.'}`, p ? 'Le voir' : '', () => ouvrir('niche'), pibble('seance', 'assis')); }
   else { Object.assign(mn, { phase: 'travail', acc: 0, marche: false }); toast('Pause terminée. On reprend quand tu veux.', '', null, pibble('seance', 'assis')); }
   garderMn(); sonner(); peindreNiche();
 }
@@ -80,7 +80,7 @@ function rendreSeance() {
   if (!s) { ui.seance = null; z.hidden = true; z.innerHTML = ''; peindreMinuteur(); return; }
   z.hidden = false; dernierAffichage = '';
   const m = S.matieres.get(s.matiere);
-  z.innerHTML = `<div class="focus">${guirlande('g-seance', 5)}<div class="barre">${bouton('quitterSeance', 'Quitter', { c: 'fantom', i: 'gauche', k: 'Escape', title: 'Quitter la séance (Échap)' })}<span></span>${bouton('zen', '', { c: 'fantom rond', i: 'panneau', id: 'btn-zen', label: 'Afficher ou masquer le panneau', pressed: !!ui.zen })}${bouton('ouvrir', 'Terminer', { c: 'fantom', i: 'coche', d: { n: 'bilan', id: s.id } })}</div>
+  z.innerHTML = `<div class="focus"><div class="barre">${bouton('quitterSeance', 'Quitter', { c: 'fantom', i: 'gauche', k: 'Escape', title: 'Quitter la séance (Échap)' })}<span></span>${bouton('zen', '', { c: 'fantom rond', i: 'panneau', id: 'btn-zen', label: 'Afficher ou masquer le panneau', pressed: !!ui.zen })}${bouton('ouvrir', 'Terminer', { c: 'fantom', i: 'coche', d: { n: 'bilan', id: s.id } })}</div>
       <div class="coeur"><p class="mat">${pastille(m)}${esc(nomMatiere(s.matiere))}${s.sujet ? `, ${esc(s.sujet)}` : ''}</p><h1>${esc(s.objectif || 'Séance libre')}</h1><div id="minuteur"></div>
         <div class="notes-zen"><div class="notes-zen-tete"><label for="notes-zen">Points flous (notes rapides)</label>${etatSaveHtml()}${boutonMicro('notes-zen')}</div><textarea id="notes-zen" data-i="notes" rows="3" placeholder="Note vite un point flou ou une question sans quitter ton chrono…">${esc(s.notes || '')}</textarea></div></div></div>
     <div class="travail"><div class="onglets" role="tablist">${[['etapes', 'Étapes'], ['lecon', 'Leçon'], ['tester', 'Se tester'], ['notes', 'Notes'], ['agent', agent().nom]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${ui.panneau === k}" data-a="panneau" data-p="${k}">${esc(t)}</button>`).join('')}</div><div id="panneau" role="tabpanel"></div></div>`;

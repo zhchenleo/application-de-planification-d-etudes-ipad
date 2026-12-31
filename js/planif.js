@@ -115,11 +115,10 @@ function appliquer(actions) {
     if (a.op === 'matiere') {
       const la = matieres().find(m => m.nom.toLowerCase() === a.nom.toLowerCase()), id = la?.id || nouvelId();
       noter('matieres', id);
-      const connus = new Set((la?.sujets || []).map(s => s.nom.toLowerCase()));
       magasin.ecrire('matieres', id, {
         difficulte: 3, objectifH: 15, teinte: prochaineTeinte(), notes: '', maitrise: 0, ...la, nom: la?.nom || a.nom,
         examDate: a.examDate || la?.examDate || '', examHeure: a.examHeure || la?.examHeure || '', lieu: a.lieu || la?.lieu || '',
-        sujets: [...(la?.sujets || []), ...a.sujets.filter(s => !connus.has(s.toLowerCase())).map(nom => ({ nom, maitrise: 0 }))]
+        sujets: ajouterSujets(la?.sujets, a.sujets)
       });
     }
   }

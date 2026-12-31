@@ -3,7 +3,7 @@
 
 const GENRES = {
   definition: { nom: 'Définitions', des: 'définitions', court: 'Définition', texte: 'Un terme au recto, sa définition au verso.' },
-  qcm: { nom: 'QCM', des: 'QCM', court: 'QCM', texte: 'Quatre choix, une seule bonne réponse.' },
+  qcm: { nom: 'QCM', des: 'QCM', court: 'QCM', texte: 'Des choix à toucher, corrigés tout de suite.' },
   ouverte: { nom: 'Questions ouvertes', des: 'questions ouvertes', court: 'Question ouverte', texte: 'Tu rédiges, ton agent corrige.' }
 };
 const genreDe = c => c.type in GENRES ? c.type : 'ouverte';      // les cartes de la première version (« carte ») sont des questions ouvertes
@@ -13,6 +13,36 @@ const series = () => [...S.series.values()].sort((a, b) => (b.maj || 0) - (a.maj
 const nomsGenres = l => { const n = Object.keys(GENRES).filter(g => l.includes(g)).map(g => GENRES[g].des); return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n.at(-1) : n[0] || ''; };
 const capitale = t => t.charAt(0).toUpperCase() + t.slice(1);
 const melanger = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
+/* ---------- Questions à choix ---------- */
+/* « bonne » : une seule réponse, on la touche. « bonnes » : une ou plusieurs réponses, comme aux examens, on coche puis on valide. */
+const LETTRES = 'ABCDEFGH';
+const bonnesDe = x => Array.isArray(x.bonnes) && x.bonnes.length ? x.bonnes : [x.bonne];
+const estMulti = x => Array.isArray(x.bonnes) && !(x.nb && x.bonnes.length === 1);
+const coches = r => r == null ? [] : Array.isArray(r) ? r : [r];
+const estJuste = (x, r) => { const a = coches(r), b = bonnesDe(x); return a.length === b.length && b.every(k => a.includes(k)); };
+const textesChoix = (x, r) => coches(r).map(k => x.choix?.[k]).filter(t => t != null).join(' ; ');
+const basculerChoix = (r, k) => { const l = coches(r); return l.includes(k) ? l.filter(x => x !== k) : [...l, k].sort((a, b) => a - b); };
+/* Ce qu'il faut garder d'une question à choix quand elle passe dans les cartes ou dans le carnet. */
+const champsQcm = x => ({ choix: x.choix, ...(x.bonnes ? { bonnes: x.bonnes } : { bonne: x.bonne }), ...(x.nb ? { nb: true } : {}), ...(x.ctx ? { ctx: x.ctx } : {}) });
+/* Vérifie les réponses d'une question venue d'ailleurs. Retourne null si elles ne désignent aucun choix. */
+function reponsesSaines(x, n) {
+  if (Array.isArray(x.bonnes)) { const l = [...new Set(x.bonnes.map(Number))].sort((a, b) => a - b); return l.length && l.every(k => Number.isInteger(k) && k >= 0 && k < n) ? { bonnes: l, ...(x.nb ? { nb: true } : {}) } : null; }
+  return x.bonne !== null && x.bonne !== '' && Number.isInteger(+x.bonne) && +x.bonne >= 0 && +x.bonne < n ? { bonne: +x.bonne } : null;
+}
+const NOMBRE_DIT = /\(\s*(?:\d+|une?|deux|trois|quatre)\s+(?:seules?\s+)?(?:bonnes?\s+)?r[ée]ponses?\b[^)]*\)/i;
+function consigneChoix(x) {
+  if (!Array.isArray(x.bonnes) || NOMBRE_DIT.test(x.q)) return '';
+  return `<p class="consigne-q">${!x.nb ? 'Une ou plusieurs bonnes réponses' : x.bonnes.length > 1 ? `${x.bonnes.length} bonnes réponses` : 'Une seule bonne réponse'}</p>`;
+}
+const enonce = x => `${x.ctx ? `<p class="rappel-q"><strong>Énoncé précédent.</strong> ${esc(x.ctx)}</p>` : ''}<div class="q">${x.n != null ? `<p>${esc(x.q)}</p>` : mdVersHtml(x.q)}</div>${consigneChoix(x)}`;
+const listeLettres = l => { const t = l.map(k => LETTRES[k]); return t.length > 1 ? `${t.slice(0, -1).join(', ')} et ${t.at(-1)}` : t[0]; };
+/* Coche ou décoche sans redessiner la question. */
+function marquerChoix(el, l, valider) {
+  el.setAttribute('aria-pressed', String(l.includes(+el.dataset.c)));
+  const b = $(valider, el.closest('.quiz, .qcm')); if (b) b.disabled = !l.length;
+}
+const verdictChoix = (x, r) => estJuste(x, r) ? 'Bonne réponse' : `Pas tout à fait${estMulti(x) ? `. Il fallait cocher ${listeLettres(bonnesDe(x))}` : ''}`;
 
 /* ---------- Écran Cartes ---------- */
 const filtreMatiereActif = () => ui.filtre && S.matieres.has(ui.filtre) ? ui.filtre : '';
@@ -74,9 +104,16 @@ function faceDefinition(c, vu) {
   return `<button type="button" class="flash ${quiz.verso ? 'tournee' : ''}" data-a="tourner" aria-label="Retourner la carte"><span class="feuille">${face(recto, 'recto', quiz.verso)}${face(verso, 'verso', !quiz.verso)}</span></button>
     <div class="sous-flash" ${vu ? 'hidden' : ''}><p class="note">Réponds de mémoire, puis touche la carte.</p>${bouton('inverser', quiz.inverse ? 'Commencer par le terme' : 'Commencer par la définition', { i: 'refaire' })}</div><div class="apres-flash" ${vu ? '' : 'hidden'}>${boutonsNote()}</div>`;
 }
-const listeChoix = (c, choisi, vu, action, d) => `<div class="choix">${c.choix.map((t, i) => `<button type="button" data-a="${action}" ${Object.entries(d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} data-c="${i}" ${vu ? 'disabled' : ''} class="${vu ? i === c.bonne ? 'bon' : i === choisi ? 'faux' : 'pale' : ''}"><i>${vu && i === c.bonne ? ico('coche') : vu && i === choisi ? ico('fermer') : 'ABCDEF'[i]}</i><span>${esc(t)}</span></button>`).join('')}</div>`;
-const faceQCM = (c, vu) => `<div class="q">${mdVersHtml(c.q)}</div>${listeChoix(c, quiz.choix, vu, 'choisir', {})}
-  ${vu ? `<div class="rep"><strong>${quiz.choix === c.bonne ? 'Bonne réponse' : 'Pas tout à fait'}</strong>${mdVersHtml(c.r || '')}</div>${bouton('suivante', 'Continuer', { c: 'plein grand' })}` : ''}`;
+/* La lettre reste visible après la réponse : les corrigés des profs s'y réfèrent. */
+function listeChoix(c, donne, vu, action, d) {
+  const bons = bonnesDe(c), pris = coches(donne), multi = estMulti(c), infos = Object.entries(d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+  return `<div class="choix">${c.choix.map((t, i) => {
+    const bon = bons.includes(i), mis = pris.includes(i), oubli = vu && multi && bon && !mis;
+    return `<button type="button" data-a="${action}" ${infos} data-c="${i}" ${vu ? 'disabled' : multi ? `aria-pressed="${mis}"` : ''} class="${!vu ? '' : oubli ? 'oubli' : bon ? 'bon' : mis ? 'faux' : 'pale'}"><i>${LETTRES[i]}</i><span>${esc(t)}</span>${vu && (bon || mis) ? `<b>${oubli ? 'Oubliée' : ico(bon ? 'coche' : 'fermer')}</b>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+const faceQCM = (c, vu) => `${enonce(c)}${listeChoix(c, quiz.choix, vu, 'choisir', {})}
+  ${vu ? `<div class="rep"><strong>${verdictChoix(c, quiz.choix)}</strong>${mdVersHtml(c.r || '')}</div>${bouton('suivante', 'Continuer', { c: 'plein grand' })}` : estMulti(c) ? bouton('validerChoix', 'Valider', { c: 'plein grand', off: !coches(quiz.choix).length }) : ''}`;
 function faceOuverte(c, vu) {
   const a = quiz.avis, liste = (t, l) => l.length ? `<h4>${t}</h4><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   return `<div class="q">${mdVersHtml(c.q)}</div><textarea id="reponse-ouverte" data-i="reponse" rows="6" placeholder="Rédige ta réponse" aria-label="Ta réponse" ${vu || quiz.attente ? 'readonly' : ''}>${esc(quiz.texte)}</textarea>
@@ -98,7 +135,7 @@ function finDeQuiz() {
 }
 function repondre(note) {
   const c = carteEnCours(); if (!c) return;
-  const x = { id: c.id, matiere: c.matiere, note, q: c.q, r: c.type === 'qcm' ? c.choix[c.bonne] : c.r }, donne = c.type === 'qcm' ? c.choix[quiz.choix] : quiz.texte.trim();
+  const x = { id: c.id, matiere: c.matiere, note, q: c.q, r: c.type === 'qcm' ? textesChoix(c, bonnesDe(c)) : c.r }, donne = c.type === 'qcm' ? textesChoix(c, quiz.choix) : quiz.texte.trim();
   if (quiz.erreurs) x.sortie = noterErreur(c.id, note, donne);
   else {
     /* Une carte révisée en avance et sue garde son échéance : seul un oubli la rapproche. */
@@ -162,7 +199,7 @@ function lancerSerie(id, force) {
 /* ---------- Création par l'agent ---------- */
 const FORMATS = {
   definition: ['« definition » : un terme ou un concept clé du cours et sa définition exacte en une ou deux phrases, sans que la définition contienne le terme', '{"type":"definition","matiere":"identifiant","sujet":"...","terme":"...","definition":"..."}'],
-  qcm: ['« qcm » : une question, 4 choix de longueur semblable, une seule bonne réponse, des distracteurs crédibles tirés d\'erreurs fréquentes', '{"type":"qcm","matiere":"identifiant","sujet":"...","q":"...","choix":["...","...","...","..."],"bonne":0,"explication":"..."}'],
+  qcm: ['« qcm » : une question, 4 ou 5 choix de longueur semblable, une ou plusieurs bonnes réponses comme aux anciens examens de l\'étudiant, des distracteurs crédibles tirés d\'erreurs fréquentes. « bonnes » liste les positions de toutes les bonnes réponses, comptées à partir de 0', '{"type":"qcm","matiere":"identifiant","sujet":"...","q":"...","choix":["...","...","...","..."],"bonnes":[0,2],"explication":"..."}'],
   ouverte: ['« ouverte » : une question d\'examen qui demande d\'expliquer, comparer, démontrer ou calculer, avec la réponse attendue et les points qui rapportent', '{"type":"ouverte","matiere":"identifiant","sujet":"...","q":"...","r":"..."}']
 };
 async function cartesAgent({ matieres: ids, sujet = '', nombre, genres }, signal) {
@@ -188,9 +225,10 @@ ${genres.map(g => FORMATS[g][1]).join('\n')}`, { json: true, signal });
 }
 /* Met en forme un QCM écrit par l'agent, choix mélangés. Retourne null s'il est inutilisable. */
 function qcmRecu(x) {
-  if (!x?.q || !Array.isArray(x.choix) || x.choix.length < 2 || x.choix[x.bonne] == null) return null;
-  const choix = melanger(x.choix.slice(0, 6).map((t, i) => ({ t: String(t).slice(0, 400), bon: i === +x.bonne })));
-  return choix.some(k => k.bon) ? { q: String(x.q).slice(0, 1500), choix: choix.map(k => k.t), bonne: choix.findIndex(k => k.bon), r: String(x.explication || '').slice(0, 1500) } : null;
+  if (!x?.q || !Array.isArray(x.choix) || x.choix.length < 2) return null;
+  const l = x.choix.slice(0, 8), rep = reponsesSaines(x, l.length); if (!rep) return null;
+  const bons = bonnesDe(rep), choix = melanger(l.map((t, i) => ({ t: String(t).slice(0, 400), bon: bons.includes(i) }))), places = choix.flatMap((k, i) => k.bon ? [i] : []);
+  return { q: String(x.q).slice(0, 1500), choix: choix.map(k => k.t), ...(rep.bonnes ? { bonnes: places, ...(rep.nb ? { nb: true } : {}) } : { bonne: places[0] }), r: String(x.explication || '').slice(0, 1500) };
 }
 function carteRecue(x, matiere, sujet) {
   if (!matiere || !(x?.type in GENRES)) return null;
@@ -228,18 +266,18 @@ Object.assign(D, {
       return matieres().length ? `<div class="seg" role="radiogroup" aria-label="Genre de carte">${Object.entries(GENRES).map(([k, x]) => `<label><input type="radio" name="genre" value="${k}" data-c="genreCarte" ${k === g ? 'checked' : ''}><span>${x.court}</span></label>`).join('')}</div>
       <div class="rang2">${ch('Matière', `<select id="c-mat" name="matiere">${optMatieres(c.matiere)}</select>`)}${ch('Sujet', `<input id="c-sujet" name="sujet" maxlength="120" value="${esc(c.sujet || '')}">`)}</div>
       ${ch(g === 'definition' ? 'Terme' : 'Question', `<textarea id="c-q" name="q" rows="${g === 'definition' ? 1 : 3}" required>${esc(c.q || '')}</textarea>`)}
-      ${g === 'qcm' ? groupe('Choix (coche la bonne réponse)', choix.map((t, i) => `<div class="act"><input type="radio" name="bonne" value="${i}" ${i === (c.bonne ?? 0) ? 'checked' : ''} aria-label="Le choix ${i + 1} est la bonne réponse"><input id="c-ch${i}" name="ch${i}" value="${esc(t)}" maxlength="400" ${i < 2 ? 'required' : ''} aria-label="Choix ${i + 1}"></div>`).join('')) : ''}
+      ${g === 'qcm' ? groupe('Choix (coche la ou les bonnes réponses)', choix.map((t, i) => `<div class="act"><input type="checkbox" name="bon${i}" ${(c.choix ? bonnesDe(c) : [0]).includes(i) ? 'checked' : ''} aria-label="Le choix ${i + 1} est une bonne réponse"><input id="c-ch${i}" name="ch${i}" value="${esc(t)}" maxlength="400" ${i < 2 ? 'required' : ''} aria-label="Choix ${i + 1}"></div>`).join('')) : ''}
       ${ch({ definition: 'Définition', qcm: 'Explication', ouverte: 'Réponse attendue' }[g], `<textarea id="c-r" name="r" rows="${g === 'ouverte' ? 6 : 4}" ${g === 'qcm' ? '' : 'required'}>${esc(c.r || '')}</textarea>`, g === 'ouverte' ? 'Ton agent compare ta réponse à celle-ci.' : '')}` : sansMatiere;
     },
     valider: () => matieres().length ? 'Enregistrer' : 'Ajouter une matière', suppr: 'cartes',
     envoi(v, a) {
       if (!matieres().length) { ouvrir('matiere', {}); return 'garder'; }
-      const { choix: _c, bonne: _b, ...c } = S.cartes.get(a.id) || { boite: 0, due: auj(), vues: 0, ratees: 0, cree: Date.now() };
+      const { choix: _c, bonne: _b, bonnes: _p, nb: _n, ...c } = S.cartes.get(a.id) || { boite: 0, due: auj(), vues: 0, ratees: 0, cree: Date.now() };
       const n = { ...c, type: v.genre, matiere: v.matiere, sujet: v.sujet.trim(), q: v.q.trim(), r: v.r.trim() };
       if (v.genre === 'qcm') {
-        const l = Object.keys(v).filter(k => /^ch\d$/.test(k)).map(k => ({ t: v[k].trim(), bon: k === 'ch' + v.bonne })).filter(x => x.t);
-        if (!l.some(x => x.bon)) { toast('La bonne réponse cochée est vide.'); return false; }
-        n.choix = l.map(x => x.t); n.bonne = l.findIndex(x => x.bon);
+        const l = Object.keys(v).filter(k => /^ch\d$/.test(k)).map(k => ({ t: v[k].trim(), bon: 'bon' + k.slice(2) in v })).filter(x => x.t), bons = l.flatMap((x, i) => x.bon ? [i] : []);
+        if (!bons.length) { toast('Coche au moins une bonne réponse, sur un choix rempli.'); return false; }
+        n.choix = l.map(x => x.t); if (bons.length > 1 || _p) n.bonnes = bons; else n.bonne = bons[0];
       }
       return magasin.ecrire('cartes', a.id || nouvelId(), n);
     }

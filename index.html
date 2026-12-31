@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Pibble study</title>
-<meta name="claude:search" content="Pibble study, application de préparation d'examens pour tablette : planning de séances d'étude, parcours du jour, leçons guidées pas à pas, carnet d'erreurs, bilan de la semaine, énergie du jour et journée difficile, Pibble le compagnon d'étude qu'on caresse et qu'on nourrit avec les sousous gagnés en révisant, réponses dictées à la voix, photos de cours et de copies envoyées à l'agent, QCM interactifs dans la discussion, minuteur de concentration, cartes de définitions, QCM, questions ouvertes corrigées et séries de quiz, suivi de maîtrise par matière. On y importe les consignes et les cours d'un agent d'étude personnel, qui propose un planning à valider. Aussi : agenda de révision, tuteur, pomodoro, flashcards. Interface claire aux couleurs d'automne.">
+<meta name="claude:search" content="Pibble study, application de préparation d'examens pour tablette : planning de séances d'étude, parcours du jour, leçons guidées pas à pas, carnet d'erreurs, bilan de la semaine, énergie du jour et journée difficile, Pibble le compagnon d'étude qu'on caresse et qu'on nourrit avec les sousous gagnés en révisant, réponses dictées à la voix, photos de cours et de copies envoyées à l'agent, questions des anciens examens en QCM interactifs par chapitre, résumés express, minuteur de concentration, cartes de définitions, QCM, questions ouvertes corrigées et séries de quiz, suivi de maîtrise par matière. On y importe les consignes et les cours d'un agent d'étude personnel, qui propose un planning à valider. Aussi : agenda de révision, tuteur, pomodoro, flashcards. Interface beige minimaliste.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f8ddd2" id="meta-theme">
+<meta name="theme-color" content="#eae2d3" id="meta-theme">
 <script>
 try {
   var t = JSON.parse(localStorage.getItem('pibble-study.theme') ?? localStorage.getItem('etude.theme'));
   var d = t === 'sombre';
   document.documentElement.dataset.theme = d ? 'dark' : 'light';
-  document.getElementById('meta-theme').content = d ? '#2e1d23' : '#f8ddd2';
+  document.getElementById('meta-theme').content = d ? '#161513' : '#eae2d3';
 } catch (e) {}
 </script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Yeseva+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -36,11 +36,12 @@ try {
 <script src="js/bilan.js"></script>
 <script src="js/pibble.js"></script>
 <script src="js/energie.js"></script>
-<script src="js/decor.js"></script>
 <script src="js/niche.js"></script>
 <script src="js/voix.js"></script>
 <script src="js/photos.js"></script>
 <script src="js/qcm.js"></script>
+<script src="js/annales.js"></script>
+<script src="js/chapitres.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

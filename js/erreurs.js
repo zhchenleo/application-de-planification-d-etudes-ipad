@@ -19,9 +19,9 @@ const erreurs = (f = () => true) => [...S.erreurs.values()].filter(f);
 const examenPasse = m => { const d = S.matieres.get(m)?.examDate; return !!d && d < auj(); };
 const erreursActives = (f = () => true) => erreurs(e => e.etat !== 'corrigee' && !examenPasse(e.matiere) && f(e)).sort((a, b) => a.due.localeCompare(b.due) || b.fois - a.fois || (b.maj || 0) - (a.maj || 0));
 const erreursDues = m => erreursActives(e => e.due <= auj() && (!m || e.matiere === m));
-const bonneReponse = e => e.type === 'qcm' ? e.choix?.[e.bonne] || e.r : e.r;
+const bonneReponse = e => e.type === 'qcm' ? textesChoix(e, bonnesDe(e)) || e.r : e.r;
 /* La question à poser : la version réécrite par l'agent, sinon celle d'origine. */
-const questionDErreur = e => e.variantes?.[0] || (e.type === 'qcm' ? { type: 'qcm', q: e.q, choix: e.choix, bonne: e.bonne, r: e.r } : e.r ? { type: e.type === 'definition' ? 'definition' : 'ouverte', q: e.q, r: e.r } : null);
+const questionDErreur = e => e.variantes?.[0] || (e.type === 'qcm' ? { type: 'qcm', q: e.q, ...champsQcm(e), r: e.r } : e.r ? { type: e.type === 'definition' ? 'definition' : 'ouverte', q: e.q, r: e.r } : null);
 function carteDErreur(id) { const e = S.erreurs.get(id), q = e && questionDErreur(e); return q ? { id, matiere: e.matiere, sujet: e.sujet, ...q } : undefined; }
 
 /* ---------- Remplissage ---------- */
@@ -37,11 +37,11 @@ function capterErreur(id, { cause, donne = '', ...x }) {
 /* Une carte « difficile » reste une simple révision, sauf pour une réponse rédigée : il y manquait des points. */
 function capterCarte(c, note, donne, cause) {
   const g = genreDe(c); if (note === 'acquis' || (note === 'difficile' && g !== 'ouverte')) return false;
-  return capterErreur('c-' + c.id, { origine: 'carte', carte: c.id, matiere: c.matiere, sujet: c.sujet, type: g, q: c.q, r: c.r || '', ...(g === 'qcm' ? { choix: c.choix, bonne: c.bonne } : {}), donne, cause: cause || (g === 'definition' ? 'oubli' : note === 'difficile' ? 'incomplet' : '') });
+  return capterErreur('c-' + c.id, { origine: 'carte', carte: c.id, matiere: c.matiere, sujet: c.sujet, type: g, q: c.q, r: c.r || '', ...(g === 'qcm' ? champsQcm(c) : {}), donne, cause: cause || (g === 'definition' ? 'oubli' : note === 'difficile' ? 'incomplet' : '') });
 }
 function capterEtape(l, k, donne, cause) {
   const e = l.etapes[k], q = e?.question; if (!q) return false;
-  return capterErreur(`l-${l.id}-${k}`, { origine: 'lecon', lecon: l.id, matiere: l.matiere, sujet: l.sujet, type: q.type, q: q.q, r: q.r || '', ...(q.type === 'qcm' ? { choix: q.choix, bonne: q.bonne } : {}), donne, cause });
+  return capterErreur(`l-${l.id}-${k}`, { origine: 'lecon', lecon: l.id, matiere: l.matiere, sujet: l.sujet, type: q.type, q: q.q, r: q.r || '', ...(q.type === 'qcm' ? champsQcm(q) : {}), donne, cause });
 }
 const cartesRatees = () => cartes(c => c.ratees > 0 && c.boite < 3 && !examenPasse(c.matiere) && !S.erreurs.has('c-' + c.id));
 

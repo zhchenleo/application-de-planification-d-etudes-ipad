@@ -1,4 +1,4 @@
-// Coin de Pibble : sousous gagnés en étudiant, repas, jeux, sommeil pendant le travail, rôle coupé, thème clair d'automne.
+// Coin de Pibble : sousous gagnés en étudiant, repas, jeux, sommeil pendant le travail, rôle coupé, thème beige.
 require('./commun')('niche', async (p, ok) => {
   const pause = (n = 120) => p.waitForTimeout(n), texte = async s => (await p.innerText(s)).replace(/\u00a0/g, ' '), n = s => p.locator(s).count(), solde = () => p.evaluate(() => sousous()), niche = () => p.evaluate(() => S.reglages.get('niche'));
   const fermer = () => p.click('dialog [data-a=fermer]');
@@ -37,7 +37,6 @@ require('./commun')('niche', async (p, ok) => {
   /* restauration */
   ok('restauration saine', await p.evaluate(() => { const x = normaliserEntree('reglages', { gains: { 's-abc': 30, hier: 5, 's-d': -3, 'l-e': 'x' }, depense: 'beaucoup', mange: { tarte: 2, chocolat: 4, __proto__: 1 }, ventre: { v: 900, t: 'x' } }, 'niche'); return JSON.stringify(x.gains) === '{"s-abc":30}' && x.depense === 0 && JSON.stringify(x.mange) === '{"tarte":2}' && x.ventre.v <= 100 && x.ventre.t === 0; }));
   /* thème et décor */
-  await p.emulateMedia({ colorScheme: 'dark' }); await p.reload(); await p.waitForTimeout(400); ok('clair par défaut, même si l’iPad est en sombre', await p.evaluate(() => document.documentElement.dataset.theme) === 'light'); await p.click('#btn-theme'); await p.reload(); await p.waitForTimeout(400); ok('soir d’automne gardé si choisi', await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.getAttribute('#meta-theme', 'content') === '#2e1d23');
-  await p.evaluate(() => { document.querySelector('.pluie-f')?.remove(); pluieFeuilles(); }); ok('feuilles décoratives seulement', await p.getAttribute('.pluie-f', 'aria-hidden') === 'true' && await p.evaluate(() => getComputedStyle(document.querySelector('.pluie-f')).pointerEvents) === 'none'); await p.clock.runFor(9000); ok('puis elles disparaissent', await n('.pluie-f') === 0);
-  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.evaluate(() => pluieFeuilles()); ok('pas de feuilles si moins d’animations', await n('.pluie-f') === 0);
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.reload(); await p.waitForTimeout(400); ok('clair par défaut, même si l’iPad est en sombre', await p.evaluate(() => document.documentElement.dataset.theme) === 'light'); await p.click('#btn-theme'); await p.reload(); await p.waitForTimeout(400); ok('thème sombre gardé si choisi', await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.getAttribute('#meta-theme', 'content') === '#161513');
+  ok('décor d’automne retiré', await n('.guirlande, .pluie-f') === 0 && await p.evaluate(() => typeof guirlande + typeof pluieFeuilles) === 'undefinedundefined');
 }, { horloge: '2027-01-06T10:30:00' });

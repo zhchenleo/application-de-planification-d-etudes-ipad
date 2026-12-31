@@ -166,7 +166,7 @@ const D = {
       if (mn?.seanceId === a.id) { mn = null; garderMn(); verrou?.release?.().catch(() => {}); }
       ui.seance = null; quiz = null; rendreSeance(); aller(v.ajuster ? 'agent' : 'jour');
       if (v.ajuster) { ui.agentOnglet = 'discussion'; rendre(); envoyer('principal', `Je viens de terminer une séance de ${nomMatiere(s.matiere)}${s.sujet ? ` sur « ${s.sujet} »` : ''} (${v.minutes} min). Maîtrise : ${MAITRISE[note].toLowerCase()}. ${v.difficultes.trim() ? `Ce qui bloque : ${v.difficultes.trim()}. ` : ''}Ajuste la suite de mon planning si c'est utile.`); }
-      else { toast(`Séance enregistrée : ${fDuree(+v.minutes)} de travail.${prime(Math.round(+v.minutes))}`, '', null, pibble('feter', 'fete')); pluieFeuilles(); }
+      else { toast(`Séance enregistrée : ${fDuree(+v.minutes)} de travail.${prime(Math.round(+v.minutes))}`, '', null, pibble('feter', 'fete')); }
       return true;
     }
   }

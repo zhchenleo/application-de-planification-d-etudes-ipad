@@ -1,6 +1,6 @@
 # Pibble study
 
-**Pibble study** prépare une session d'examens sur iPad : planning, leçons guidées, séances minutées, cartes de révision, carnet d'erreurs, bilan de la semaine, agent d'étude personnel et Pibble, le chiot qui t'accompagne. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
+**Pibble study** prépare une session d'examens sur iPad : planning, questions de tes anciens examens en QCM par chapitre, résumés express, leçons guidées, séances minutées, cartes de révision, carnet d'erreurs, bilan de la semaine, agent d'étude personnel et Pibble, le chiot qui t'accompagne. L'application s'ouvre dans Claude ; en dehors de Claude, l'agent n'est pas disponible.
 
 # Guide d'utilisation
 
@@ -12,6 +12,7 @@ Pour voir l'application remplie avant de commencer, touche **Explorer avec un ex
 - [Pibble](#pibble)
 - [Parler au lieu d'écrire](#parler-au-lieu-décrire)
 - [Envoyer des photos](#envoyer-des-photos)
+- [Les QCM par chapitre](#les-qcm-par-chapitre)
 - [Faire un QCM avec ton agent](#faire-un-qcm-avec-ton-agent)
 - [Les leçons](#les-leçons)
 - [Pendant une séance](#pendant-une-séance)
@@ -65,7 +66,7 @@ Sur l'écran **Aujourd'hui**, indique **Ton énergie aujourd'hui**. C'est facult
 
 Pibble est un chiot bouledogue français blanc. Il se présente sur l'accueil après l'ajout de ta première matière, et n'apparaît ensuite que si tu le gardes. Touche-le pour ouvrir **son coin** : tu peux le caresser, lui lancer la balle et lui offrir à manger.
 
-**Les sousous.** Une minute d'étude rapporte un sousou. Une leçon terminée en ajoute 10, un parcours fini 10, un QCM fait avec ton agent 5 et une erreur corrigée 5. Tu les dépenses dans son menu, des croquettes à la tarte à la citrouille. Quand il a bien mangé, il attend un peu avant d'avoir de nouveau faim. Il ne tombe jamais malade et ne t'en veut jamais : tu peux t'absenter sans rien perdre.
+**Les sousous.** Une minute d'étude rapporte un sousou. Une leçon terminée en ajoute 10, un parcours fini 10, un QCM terminé 5 et une erreur corrigée 5. Tu les dépenses dans son menu, des croquettes à la tarte à la citrouille. Quand il a bien mangé, il attend un peu avant d'avoir de nouveau faim. Il ne tombe jamais malade et ne t'en veut jamais : tu peux t'absenter sans rien perdre.
 
 Il a cinq rôles, que tu actives séparément :
 
@@ -106,15 +107,30 @@ Une fois la photo jointe, écris ta question ou touche un raccourci :
 
 La première fois, Claude te redemande ton accord, car l'application peut maintenant lui envoyer des images. Si l'appareil photo n'apparaît pas, l'endroit où tu as ouvert l'application n'accepte pas les images.
 
+## Les QCM par chapitre
+
+L'écran **QCM** contient les questions de tes anciens examens, mot pour mot, rangées par chapitre.
+
+1. **Importe un ancien examen et son corrigé**, avec le type « Ancien examen » et la bonne matière. L'application associe les deux et range les questions toute seule, sans utiliser ton agent.
+2. **Ouvre un chapitre.** Lis son **résumé express** : l'essentiel, les formules et les pièges, sur une page. Ton agent l'écrit à partir de tes cours et des questions du prof ; le crayon permet de le corriger. **Tout résumer** prépare tous les chapitres d'une matière.
+3. **Réponds aux questions du prof.** S'il y a plusieurs bonnes réponses, coche-les puis touche **Valider**. Le point compte seulement si tout est exact. L'explication du corrigé s'affiche aussitôt.
+4. **À la fin**, tu vois ton score et ton temps. Refais seulement tes erreurs, demande de nouvelles questions du même style, ou passe au chapitre suivant.
+
+- Tu peux t'arrêter au milieu : le chapitre reprend à la même question.
+- Tes erreurs rejoignent ton carnet, et ton temps compte dans ton temps d'étude.
+- Les associations, les classements et les questions à rédiger ne sont pas des QCM : l'écran indique combien il en reste, et ton agent peut te les poser.
+- « Pas de correction officielle » ou « Réponse proposée par ton agent » signale une réponse à vérifier.
+- Si un examen a une mise en page que l'application ne reconnaît pas, elle te propose de le confier à ton agent.
+
 ## Faire un QCM avec ton agent
 
 Touche **Faire un QCM** au-dessus du champ, puis choisis la matière, le sujet, le nombre de questions et le niveau. Ou demande-le avec tes mots : « Interroge-moi en 10 questions sur la membrane ».
 
-1. Les questions s'affichent une par une dans la discussion. Touche ta réponse : tu vois tout de suite si elle est juste, et pourquoi.
+1. Les questions s'affichent une par une dans la discussion. Touche ta réponse, ou coche-en plusieurs puis **Valider** : tu vois tout de suite si c'est juste, et pourquoi.
 2. À la fin, tu as ton score et les questions ratées. **Expliquer mes erreurs** les reprend avec ton agent, qui connaît tes réponses.
 3. **Garder dans mes cartes** ajoute les questions à tes cartes, à revoir dès le lendemain.
 
-Tes erreurs rejoignent ton carnet quand le QCM porte sur une de tes matières. Tu peux t'arrêter au milieu : le QCM reprend à la même question. Ça marche aussi pendant une séance, dans l'onglet **Ton agent**.
+Ton agent s'inspire des questions de tes anciens examens quand il y en a sur le sujet. Tes erreurs rejoignent ton carnet quand le QCM porte sur une de tes matières. Tu peux t'arrêter au milieu : le QCM reprend à la même question. Ça marche aussi pendant une séance, dans l'onglet **Ton agent**.
 
 ## Les leçons
 
@@ -144,7 +160,7 @@ Le bouton en haut à droite masque ce panneau pour ne garder que le minuteur et 
 | Format | Comment ça marche |
 |---|---|
 | **Définitions** | Tu réponds de tête, tu retournes la carte, puis tu te notes |
-| **QCM** | Tu choisis, puis tu lis l'explication |
+| **QCM** | Tu choisis une ou plusieurs réponses, puis tu lis l'explication |
 | **Questions ouvertes** | Tu rédiges, l'agent corrige et propose une note que tu peux changer |
 | **Séries de quiz** | Tu mélanges matières et formats, et tes scores sont conservés |
 
@@ -152,7 +168,7 @@ Une carte **acquise** revient après 1, 3, 7, 14, puis 30 jours, et en principe 
 
 ## Le carnet d'erreurs
 
-Ouvre-le depuis **Cartes → Carnet d'erreurs**. Il se remplit tout seul quand tu rates une carte, une question ouverte, une étape de leçon ou une question de QCM dans la discussion.
+Ouvre-le depuis **Cartes → Carnet d'erreurs**. Il se remplit tout seul quand tu rates une carte, une question ouverte, une étape de leçon ou une question de QCM.
 
 - **Tes erreurs sont groupées par cause** : notion pas comprise, confusion, trou de mémoire, méthode, réponse incomplète ou question mal lue. Touche une erreur pour changer la cause ; ton choix passe avant celui de l'agent.
 - **Reprendre** te repose chaque erreur sous une autre forme, 8 à la fois au maximum. Si l'agent ne répond pas, tu retrouves tes questions d'origine.
@@ -184,5 +200,5 @@ Tu peux aussi lui demander de modifier ton planning, par exemple : « Ajoute deu
 - **Un PDF scanné** ne contient pas de texte : importe plutôt des photos ou des captures de ses pages.
 - **La discussion** garde les 40 derniers messages. Les plus anciens s'effacent, avec leurs photos.
 - **L'agent peut se tromper.** Vérifie les dates d'examen trouvées et les cartes importantes. Ses réponses comptent dans ta limite d'utilisation de Claude : une leçon est une longue demande, et chaque aide, correction, reprise d'erreurs ou avis en ajoute une petite.
-- **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
-- **Le mode sombre** (« soir d'automne ») se règle en bas du menu de gauche. L'application s'ouvre claire tant que tu ne l'as pas choisi.
+- **Ton temps d'étude** additionne le minuteur des séances et le temps passé sur les leçons, les QCM et les cartes. Il s'arrête après 3 minutes sans toucher l'écran.
+- **Le mode sombre** se règle en bas du menu de gauche. L'application s'ouvre claire tant que tu ne l'as pas choisi.
